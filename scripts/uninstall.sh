@@ -99,6 +99,10 @@ main() {
             log "Removing service user '${SERVICE_USER}'..."
             userdel "$SERVICE_USER" || err "Could not remove user ${SERVICE_USER}; remove manually with: userdel ${SERVICE_USER}"
         fi
+        if getent group "$SERVICE_GROUP" >/dev/null 2>&1; then
+            log "Removing service group '${SERVICE_GROUP}'..."
+            groupdel "$SERVICE_GROUP" || err "Could not remove group ${SERVICE_GROUP}; remove manually with: groupdel ${SERVICE_GROUP}"
+        fi
     fi
 
     # --- data and config -----------------------------------------------------

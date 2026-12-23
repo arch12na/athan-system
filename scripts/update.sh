@@ -28,7 +28,7 @@ readonly DEFAULT_PORT="62011"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
-readonly REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 readonly REPO_ROOT
 
 # Filled in by do_backups(); used by rollback().
@@ -187,9 +187,8 @@ detect_port() {
 health_check() {
     local port
     port="$(detect_port)"
-    local attempt
     log "Waiting for ${SERVICE_NAME} to become healthy on port ${port}..."
-    for attempt in $(seq 1 30); do
+    for _ in $(seq 1 30); do
         if curl -fsS "http://127.0.0.1:${port}/api/health" >/dev/null 2>&1; then
             return 0
         fi
