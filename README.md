@@ -364,8 +364,8 @@ This project is licensed under the **MIT License** — see [LICENSE](LICENSE).
 ---
 
 <div align="center">
-  **May this project help you and your family maintain the beautiful practice
-  of daily prayers.**
+  <b>May this project help you and your family maintain the beautiful practice
+  of daily prayers.</b>
 </div>
 
 <div align="center">
