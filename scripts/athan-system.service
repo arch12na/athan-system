@@ -1,0 +1,36 @@
+# systemd unit for Athan System (native install, v1.3.2)
+#
+# Installed by scripts/install.sh to /etc/systemd/system/athan-system.service
+#
+# Hardening is deliberately conservative: PrivateNetwork and
+# RestrictAddressFamilies are NOT set so mDNS/SSDP Chromecast discovery keeps
+# working on the local network. ProtectSystem=full keeps the OS tree read-only
+# while allowing writes to the persistent data directory.
+
+[Unit]
+Description=Athan System - home media dashboard (Flask)
+Documentation=file:/opt/athan-system/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=athan-system
+Group=athan-system
+WorkingDirectory=/opt/athan-system
+EnvironmentFile=/etc/athan-system/athan-system.env
+ExecStart=/opt/athan-system/.venv/bin/python /opt/athan-system/app/athan_controller.py
+Restart=on-failure
+RestartSec=5
+
+# --- Hardening (conservative: mDNS/Chromecast discovery must keep working) ---
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadWritePaths=/var/lib/athan-system
+
+[Install]
+WantedBy=multi-user.target
