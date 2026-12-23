@@ -22,9 +22,9 @@ accounts.
 |---|---|
 | ![Dashboard — horizon countdown, Hijri date and today's prayer times](docs/screenshots/dashboard.png) | ![Settings — location, calculation method, audio and speaker configuration](docs/screenshots/settings.png) |
 
-| Mobile |
-|---|
-| ![Mobile dashboard](docs/screenshots/mobile.png) |
+| Mobile | Nighttime |
+|---|---|
+| ![Mobile dashboard](docs/screenshots/mobile.png) | ![Nighttime dashboard — moon and night sky path with countdown to Fajr](docs/screenshots/night.png) |
 
 ## Features
 
