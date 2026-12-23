@@ -48,7 +48,7 @@ Yes — from v1.1 onward the port comes from the `PORT` environment variable (de
 
 - With host networking there is no `ports:` mapping — `PORT` is the port bound directly on
   the host.
-- The cast device fetches audio from `http://<server-ip>:<PORT>/static/audio/<file>`, so
+- The cast device fetches audio from `http://<server-ip>:<PORT>/audio/<file>`, so
   update firewall rules to match.
 
 ## Is there authentication?
@@ -117,7 +117,7 @@ specific convention, and adjust the calculation method accordingly.
 
 ## Where do I report problems or suggest features?
 
-Open an issue following [../CONTRIBUTING.md](../CONTRIBUTING.md). Security vulnerabilities
+Open an issue following [../CONTRIBUTING.md](../.github/CONTRIBUTING.md). Security vulnerabilities
 must **not** be reported publicly — use private vulnerability reporting as described in
 [../SECURITY.md](../SECURITY.md). Redact personal data (coordinates, device names, logs)
 from anything you post.

@@ -1,4 +1,4 @@
-# Dockerfile for Athan System v1.3.1
+# Dockerfile for Athan System
 # Base image
 FROM python:3.11-slim
 
@@ -20,11 +20,16 @@ WORKDIR /app
 COPY requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application code
-COPY . /app/
+# Copy application code (kept under /app/app so the default data
+# directory resolves to /app/data, which docker-compose mounts)
+COPY app/ /app/app/
+
+# Persistent data (settings, audio, logs) lives in /app/data.
+# It is created at runtime and should be bind-mounted, never baked in.
+RUN mkdir -p /app/data
 
 # Expose the Flask port
 EXPOSE 62011
 
 # Default command to run the app
-CMD ["python", "athan_controller.py"]
+CMD ["python", "app/athan_controller.py"]

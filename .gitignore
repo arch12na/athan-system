@@ -1,23 +1,11 @@
-# Runtime artifacts (log dirs kept as empty compose mount points)
-logs/*
-logs_v12/*
-logs_v13/*
-!logs/.gitkeep
-!logs_v12/.gitkeep
-!logs_v13/.gitkeep
+# Persistent runtime data (settings, audio, logs) - never committed
+data/
+
+# Log files
 *.log
 health.log*
 
-# User audio (uploaded/downloaded at runtime, not distributed)
-static/audio/*
-static_v12/audio/*
-static_v13/audio/*
-!static/audio/.gitkeep
-!static_v12/audio/.gitkeep
-!static_v13/audio/.gitkeep
-
-# Runtime state
-athans/
+# Temporary files
 *.tmp
 
 # Local environment overrides

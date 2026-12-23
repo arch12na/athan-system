@@ -12,6 +12,68 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > independently verified. Each released version's own historical `CHANGELOG.md`, as
 > shipped, is preserved in its tagged commit.
 
+## [1.3.2]
+
+A maintenance, repository-cleanup, portability and reliability release.
+
+### Added
+- **Native Linux installation** (no Docker): `scripts/install.sh`,
+  `scripts/update.sh` (tag-targeted, with backups and automatic rollback),
+  `scripts/uninstall.sh` (preserves data by default), a hardened
+  `scripts/athan-system.service` systemd unit template, and `scripts/README.md`.
+  Installs under `/opt/athan-system` with persistent data in
+  `/var/lib/athan-system` and configuration in `/etc/athan-system`, run as a
+  dedicated unprivileged `athan-system` service account on Python 3.10–3.12.
+- **Backward-compatible data migration:** `scripts/migrate.py` (stdlib-only) moves
+  v1.3.0/v1.3.1 (and older) settings, audio and logs into the unified data
+  directory, with `--dry-run`, automatic backups, idempotent reruns, conflict
+  detection and content verification.
+- New documentation: `docs/bare-metal.md`, plus troubleshooting and upgrading
+  coverage for both installation methods.
+- Automated test suite and CI (build, tests, shell-script checks, Docker build,
+  docs link validation).
+
+### Changed
+- **Repository restructured:** backend is now `app/athan_controller.py` with
+  templates/static under `app/`; community files under `.github/`; docs under
+  `docs/`; helper scripts under `scripts/`.
+- **Unified persistent storage:** all runtime state (settings, audio, logs) lives
+  in one configurable directory (`ATHAN_DATA_DIR`, default `./data/`) that the app
+  creates automatically at startup. Docker Compose now uses a single bind mount
+  (`./data:/app/data`) instead of version-suffixed mounts.
+- Audio files are served from `/audio/<file>` (was `/static/audio/<file>`).
+- Native installation now requires Python 3.10–3.12 (was 3.9–3.12): Python 3.9
+  systems (Debian 11, Raspberry Pi OS Bullseye) should use the Docker
+  deployment instead.
+- The application code layout, Dockerfile and compose file no longer carry
+  version-suffixed paths or directory names.
+
+### Fixed
+- **Web upload limit:** the global request-size cap was raised from 16 MB to 52 MB
+  so the advertised 50 MB per-file limit is actually reachable (52 MB accounts for
+  multipart overhead); oversized requests return a JSON 413, and files exceeding
+  the per-file limit or the 500 MB total are rejected with the saved copy removed.
+- **Scheduler precision:** prayer jobs are scheduled at the exact second of the
+  computed prayer time instead of being truncated to the minute.
+- **Duplicate log prefixes:** health-monitor messages are no longer pre-formatted,
+  removing doubled timestamps/labels in `health.log`, `athan.log` and stdout.
+- **Legacy settings regression:** prayer preferences saved with the old
+  capitalized keys (`"Fajr": false`) were silently overwritten by defaults on
+  load, re-enabling prayers the user had disabled; legacy keys are now
+  normalized before defaults are merged.
+- **Native install dependency resolution:** the pinned `yt-dlp==2026.12.6`
+  requires Python 3.11+, which made installation fail on Python 3.10 systems
+  (Ubuntu 22.04, Debian 12); environment markers now select the newest
+  compatible `yt-dlp` release per interpreter.
+- Historical documentation inconsistencies (duplicate changelog entries, stale
+  version references) cleaned up; historical records preserved in
+  `docs/historical-CHANGELOG-v1.3.1.md` and the tagged commits.
+
+### Notes
+- No changes to prayer-time calculation methods or religious behavior.
+- Existing deployments should follow [docs/upgrading.md](docs/upgrading.md)
+  (migration via `scripts/migrate.py`).
+
 ## [1.3.1]
 
 ### Added

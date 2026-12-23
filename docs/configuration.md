@@ -1,9 +1,11 @@
 # Configuration
 
 Athan System keeps **all** of its state in a single JSON settings file. There is no
-database. The controller hardcodes the path `athan_settings.json` next to
-`athan_controller.py`; in Docker, the shipped compose file bind-mounts
-`athan_settings_v13.json` onto that path (see [docker.md](docker.md)).
+database. Since v1.3.2 the file lives in the unified data directory:
+`<data dir>/settings/athan_settings.json` (Docker: `/app/data/settings/athan_settings.json`,
+host `./data/settings/...`; native systemd install: `/var/lib/athan-system/settings/...`).
+The data directory itself is configured with the `ATHAN_DATA_DIR` environment variable and
+is created automatically on first start.
 
 Settings are written back atomically (write to a temporary file, then rename into place)
 and guarded by a lock, so a crash mid-write cannot corrupt the file. The first run creates
@@ -16,7 +18,6 @@ Example (all values below are examples — replace them with your own):
 
 ```json
 {
-  "_version": "v1.3.1",
   "enabled_prayers": {
     "fajr": false,
     "dhuhr": true,
@@ -47,7 +48,7 @@ Example (all values below are examples — replace them with your own):
 
 | Key | Type | Meaning |
 | --- | ---- | ------- |
-| `_version` | string | Settings-schema marker added in v1.3.1 (`"v1.3.1"`). |
+| `_version` | string | Optional settings-schema marker present in files written by the v1.3.x web UI. Ignored by the application — older or missing markers cause no problem. |
 | `enabled_prayers` | object | Five booleans. A prayer is only scheduled and cast when its flag is `true`. |
 | `cast_name` | string | Name of the Chromecast/Google Home **device group** the athan is cast to. Must match the group name exactly; the UI lists the groups it discovers. |
 | `timezone` | string | IANA timezone name (e.g. `America/New_York`). Used for prayer-time calculation and scheduling. |
@@ -91,38 +92,44 @@ Which method to choose is a local-convention question — see
 | -------- | ------- | ----- | ------- |
 | `PORT` | `62011` | v1.1 | HTTP port for the dashboard, API and audio serving. (v1.0 had port 8080 hardcoded.) |
 | `LOG_LEVEL` | `INFO` | v1.3.1 | Level for the `athan` application logger (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
-| `LOG_TO_FILE` | `true` | v1.3.1 | When truthy, application logs are also written to `logs/athan.log` in addition to stdout. |
+| `LOG_TO_FILE` | `true` | v1.3.1 | When truthy, application logs are also written to `logs/athan.log` in the data directory, in addition to stdout. |
+| `ATHAN_DATA_DIR` | `./data` (repo root) | v1.3.2 | Root of all persistent data: `<dir>/settings/`, `<dir>/audio/`, `<dir>/logs/`. Created automatically on first start; the native systemd install sets it to `/var/lib/athan-system`. |
 
 Example bare-metal run with overrides:
 
 ```bash
-PORT=62011 LOG_LEVEL=DEBUG python athan_controller.py
+PORT=62011 LOG_LEVEL=DEBUG ATHAN_DATA_DIR=/srv/athan-data python app/athan_controller.py
 ```
 
 ## Log files
 
-| File | Rotation | Since |
+| File (inside the data directory) | Rotation | Since |
 | ---- | -------- | ----- |
 | `logs/athan.log` | 10 MB × 5 backups | v1.3.1 |
 | `logs/health.log` | 10 MB × 5 backups | v1.2 |
 
-In Docker, `logs/` is bind-mounted to `./logs_v13/` on the host, and the container's
-json-file log driver rotates at 10 MB × 3 files (see [docker.md](docker.md)).
+In Docker the data directory is bind-mounted to `./data` on the host
+(`./data/logs/athan.log`), and the container's json-file log driver rotates at
+10 MB × 3 files (see [docker.md](docker.md)). In a native install, logs are at
+`/var/lib/athan-system/logs/` and service-level output goes to journald
+(`journalctl -u athan-system`).
 
-## Audio storage limits (v1.3.1)
+## Audio storage limits
 
-- **50 MB** maximum per uploaded file (endpoint check).
+- **50 MB** maximum per uploaded file, enforced consistently: the framework request-size
+  cap is 52 MB (50 MB plus multipart overhead), and the actual saved file size is checked
+  afterwards — an over-limit file is deleted and rejected with a clear error.
 - **500 MB** maximum total size of the audio directory.
 - Allowed extensions: `mp3`, `wav`, `m4a`, `aac`, `ogg`.
 
-Uploads that exceed a single-file limit are rejected with HTTP 400; uploads that would push
-the directory over the total limit are rejected with HTTP 413. The same total is checked
-before starting a YouTube download, and the health monitor reports audio-directory usage.
+Uploads that exceed a single-file limit are rejected (HTTP 400/413 with a JSON error
+message); uploads that would push the directory over the total limit are rejected with
+HTTP 413 "Audio storage full". The same total is checked before starting a YouTube
+download, and the health monitor reports audio-directory usage.
 
-> **Caveat (v1.3.1):** the application also sets a global Flask request-size limit
-> (`MAX_CONTENT_LENGTH`) of 16 MB, so web uploads larger than 16 MB are rejected with a
-> 413 before the 50 MB endpoint check runs. The effective web-upload ceiling is 16 MB;
-> the YouTube-download path is not subject to the request-size limit.
+> Since v1.3.2 the effective web-upload ceiling is the documented 50 MB per file. In
+> v1.3.1 and earlier a global 16 MB request-size limit silently rejected larger uploads
+> with a confusing error — that inconsistency is fixed.
 
 ## Health-monitor limits
 
@@ -143,13 +150,14 @@ service restarts unexpectedly.
 
 ## Multiple instances
 
-One settings file per instance. To run Athan System for a second location, run a second
-instance (for example a second container) with its own settings file and port. See
-[faq.md](faq.md#can-i-run-multiple-locations).
+One data directory per instance. To run Athan System for a second location, run a second
+instance (for example a second container, or a second systemd unit) with its own
+`ATHAN_DATA_DIR` and port. See [faq.md](faq.md#can-i-run-multiple-locations).
 
 ## Next steps
 
 - [docker.md](docker.md) — how the container maps these files into the app
+- [bare-metal.md](bare-metal.md) — native install and its data locations
 - [upgrading.md](upgrading.md) — settings migration across versions
 - [../SECURITY.md](../SECURITY.md) — never commit personal location data
-- [../CONTRIBUTING.md](../CONTRIBUTING.md) — configuration examples in issues/PRs must use placeholder values
+- [../.github/CONTRIBUTING.md](../.github/CONTRIBUTING.md) — configuration examples in issues/PRs must use placeholder values

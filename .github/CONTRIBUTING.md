@@ -31,10 +31,12 @@ Open an issue describing the problem you are trying to solve before writing code
 
 ## Code layout
 
-- `athan_controller.py` — the entire Flask backend: prayer-time calculation, scheduling, Chromecast/speaker control, audio management, web API.
-- `templates/index.html` and `static/` — the single-page web interface.
-- `athan_settings*.json` — sanitized default configuration (the Docker deployment bind-mounts these). Your own runtime settings contain personal data — never commit yours.
+- `app/athan_controller.py` — the entire Flask backend: prayer-time calculation, scheduling, Chromecast/speaker control, audio management, web API.
+- `app/templates/index.html` and `app/static/` — the single-page web interface.
+- `scripts/` — native install/update/uninstall scripts and the `migrate.py` data-migration utility.
+- `data/` — runtime data directory (settings, audio, logs); never commit its contents. Your own runtime settings contain personal data.
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the project's license (see `LICENSE` once approved by the maintainer).
+By contributing, you agree that your contributions will be licensed under the
+[MIT License](../LICENSE) that the project is published under.

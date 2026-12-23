@@ -1,7 +1,7 @@
 # Docker deployment
 
 Docker has been the recommended deployment method since v1.1. This page explains the
-Dockerfile and `docker-compose.yml` **as shipped in v1.3.1**, line by line, and the
+Dockerfile and `docker-compose.yml` **as shipped in v1.3.2**, line by line, and the
 reasoning behind the choices. For a quick start see [installation.md](installation.md).
 
 ## Dockerfile
@@ -21,21 +21,29 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+
 COPY requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt
-COPY . /app/
+
+# Application code lives under /app/app so the default data directory
+# resolves to /app/data, which docker-compose mounts.
+COPY app/ /app/app/
+
+RUN mkdir -p /app/data
 
 EXPOSE 62011
-CMD ["python", "athan_controller.py"]
+CMD ["python", "app/athan_controller.py"]
 ```
 
 - `ffmpeg` — required by yt-dlp for the YouTube audio download feature.
-- `libsm6` / `libxext6` — system libraries needed by pychromecast's dependency stack
-  (per the Dockerfile's own comment).
+- `libsm6` / `libxext6` — system libraries needed by pychromecast's dependency stack.
+- Since v1.3.2 only the application code (`app/`) is copied into the image — no
+  documentation, tests, scripts or personal data. The data directory is created empty and
+  is expected to be bind-mounted; nothing persistent is ever baked into the image.
 - `EXPOSE 62011` is documentation only; with host networking the port is bound directly on
   the host anyway.
 
-`.dockerignore` excludes virtual environments, logs, `__pycache__`, IDE files and `*.log`
+`.dockerignore` excludes the data directory, docs, tests, scripts, `.git`, caches and logs
 from the build context.
 
 ## docker-compose.yml (as shipped)
@@ -43,14 +51,12 @@ from the build context.
 ```yaml
 services:
   athan:
-    container_name: athan-system-v131
+    container_name: athan-system
     build: .
     restart: unless-stopped
     network_mode: host
     volumes:
-      - ./athan_settings_v13.json:/app/athan_settings.json
-      - ./logs_v13:/app/logs
-      - ./static_v13/audio:/app/static/audio
+      - ./data:/app/data
     environment:
       - PORT=62011
       - LOG_LEVEL=INFO
@@ -63,25 +69,20 @@ services:
 
 | Item | Value | Why |
 | ---- | ----- | --- |
-| Container name | `athan-system-v131` | Unique name so multiple versions could coexist on one host. |
+| Container name | `athan-system` | Stable name for logs and management. |
 | `network_mode` | `host` | Required for Chromecast discovery — see below. |
 | Restart policy | `unless-stopped` | The container (and therefore the app) comes back after host reboots. |
-| Settings mount | `./athan_settings_v13.json` → `/app/athan_settings.json` | The controller hardcodes the unsuffixed path; the suffix lets several versions keep separate settings on the same host. |
-| Logs mount | `./logs_v13` → `/app/logs` | `athan.log` and `health.log` persist across rebuilds. |
-| Audio mount | `./static_v13/audio` → `/app/static/audio` | Uploaded/downloaded athan files survive container recreation. |
+| Data mount | `./data` → `/app/data` | **One** mount holds everything persistent: `data/settings/`, `data/audio/`, `data/logs/`. Backing up one directory backs up the app. |
 | `PORT` | `62011` | The app's HTTP port (dashboard, API, audio serving). |
-| `LOG_LEVEL` | `INFO` | Verbosity of the `athan` logger (v1.3.1). |
+| `LOG_LEVEL` | `INFO` | Verbosity of the `athan` logger. |
 | Log rotation | json-file, 10 MB × 3 | Caps container stdout/stderr log growth. |
 
-### Why the suffixed filenames?
-
-The controller has **hardcoded, unsuffixed paths**: it always reads
-`/app/athan_settings.json`, always writes audio to `/app/static/audio/` and logs to
-`/app/logs/`. No code path anywhere reads a `_v13`-suffixed file. The suffixed names exist
-only on the host side of the bind mounts, so that a user could run several versions of the
-app side by side on one machine (e.g. `athan_settings_v12.json` for v1.2,
-`athan_settings_v13.json` for v1.3/v1.3.1) without the instances overwriting each other's
-state. If you run a single instance, the suffix is just a naming convention — keep it.
+Since v1.3.2 the version-suffixed mounts of earlier releases
+(`athan_settings_v13.json`, `logs_v13/`, `static_v13/audio/`) are **gone**: all runtime
+state lives under a single `data/` directory, and the application creates it (with
+`settings/`, `audio/` and `logs/` subdirectories) automatically on first start. If you
+upgrade from v1.3.1 or older, carry your old data over with the migration utility — see
+[upgrading.md](upgrading.md).
 
 ## Why host networking?
 
@@ -106,7 +107,7 @@ description in [../SECURITY.md](../SECURITY.md):
   app behind an authenticating reverse proxy on a network you control.
 
 Because the app serves the audio file to the cast device over
-`http://<server-ip>:62011/static/audio/<file>`, the server's LAN IP must be reachable from
+`http://<server-ip>:62011/audio/<file>`, the server's LAN IP must be reachable from
 the speaker on port 62011. Host firewall rules should allow that traffic within the LAN
 while blocking it from other networks.
 
@@ -123,8 +124,7 @@ Then open `http://localhost:62011` (or `http://<server-ip>:62011` from another m
 the LAN).
 
 `docker compose down` removes the container but **not** your data: settings, logs and audio
-live in the bind-mounted `athan_settings_v13.json`, `logs_v13/` and `static_v13/audio/` on
-the host. Back up `athan_settings_v13.json` before upgrades — see
+live in the bind-mounted `./data/` directory on the host. Back it up before upgrades — see
 [upgrading.md](upgrading.md).
 
 ## Changing the port or log level

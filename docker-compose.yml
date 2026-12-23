@@ -1,18 +1,18 @@
-# Docker Compose for Athan System v1.3
+# Docker Compose for Athan System
 # Host networking for mDNS/SSDP Chromecast discovery
-
-version: "3.8"
+#
+# All persistent data (settings, audio, logs) lives under ./data on the
+# host, mounted at /app/data in the container. Back up that one directory
+# to preserve everything.
 
 services:
   athan:
-    container_name: athan-system-v131
+    container_name: athan-system
     build: .
     restart: unless-stopped
     network_mode: host
     volumes:
-      - ./athan_settings_v13.json:/app/athan_settings.json
-      - ./logs_v13:/app/logs
-      - ./static_v13/audio:/app/static/audio
+      - ./data:/app/data
     environment:
       - PORT=62011
       - LOG_LEVEL=INFO

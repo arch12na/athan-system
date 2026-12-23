@@ -27,10 +27,13 @@ import urllib.error
 
 try:
     from werkzeug.utils import secure_filename
+    from werkzeug.exceptions import RequestEntityTooLarge
 except ImportError:
-    # Provide stub for testing
+    # Provide stubs for testing
     def secure_filename(filename):
         return filename
+    class RequestEntityTooLarge(Exception):
+        pass
 try:
     import pychromecast
 except ImportError:
@@ -113,10 +116,18 @@ from logging.handlers import RotatingFileHandler
 
 # ===== CONFIG =====
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-SETTINGS_FILE = os.path.join(BASE_DIR, 'athan_settings.json')
+PROJECT_ROOT = os.path.dirname(BASE_DIR)
+# Unified persistent storage (since v1.3.2): settings, audio and logs live
+# under a single data directory, so backing up one directory preserves
+# everything. Override with ATHAN_DATA_DIR (for system installs this is
+# typically /var/lib/athan-system; Docker mounts ./data at /app/data).
+DATA_DIR = os.path.abspath(os.getenv('ATHAN_DATA_DIR', os.path.join(PROJECT_ROOT, 'data')))
+SETTINGS_DIR = os.path.join(DATA_DIR, 'settings')
+SETTINGS_FILE = os.path.join(SETTINGS_DIR, 'athan_settings.json')
+AUDIO_DIR = os.path.join(DATA_DIR, 'audio')
+LOGS_DIR = os.path.join(DATA_DIR, 'logs')
 STATIC_DIR = os.path.join(BASE_DIR, 'static')
 TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
-AUDIO_DIR = os.path.join(STATIC_DIR, 'audio')
 PORT = int(os.getenv('PORT', 62011))
 
 # Logging configuration
@@ -129,7 +140,12 @@ MAX_AUDIO_FILE_MB = 50    # Maximum single audio file size in MB
 
 # File upload settings
 ALLOWED_EXTENSIONS = {'mp3', 'wav', 'm4a', 'aac', 'ogg'}
-MAX_FILE_SIZE = 16 * 1024 * 1024  # 16MB max file size
+# The upload endpoint enforces the per-file limit MAX_AUDIO_FILE_MB (50 MB).
+# Flask's MAX_CONTENT_LENGTH must sit slightly above it to cover multipart
+# request overhead; otherwise the framework rejects legitimate 50 MB uploads
+# with an unhandled 413 before the endpoint check can run (v1.3.1 capped
+# requests at 16 MB while advertising 50 MB files - fixed in v1.3.2).
+MAX_FILE_SIZE = (MAX_AUDIO_FILE_MB + 2) * 1024 * 1024  # 52 MB: 50 MB file + overhead
 
 # Connection management
 CAST_CACHE = {}
@@ -146,15 +162,20 @@ MAX_UPTIME_HOURS = 0  # Disable automatic restart (0 = unlimited uptime)
 HEALTH_CHECK_INTERVAL = 300  # 5 minutes
 START_TIME = time.time()
 
-# Create directories if they don't exist
-os.makedirs(STATIC_DIR, exist_ok=True)
-os.makedirs(TEMPLATES_DIR, exist_ok=True)
-os.makedirs(AUDIO_DIR, exist_ok=True)
-logs_dir = os.path.join(BASE_DIR, 'logs')
-os.makedirs(logs_dir, exist_ok=True)
+# Create persistent directories on first startup; fail early with a clear,
+# actionable message if the data directory is missing or unwritable.
+for _required_dir in (DATA_DIR, SETTINGS_DIR, AUDIO_DIR, LOGS_DIR, STATIC_DIR, TEMPLATES_DIR):
+    try:
+        os.makedirs(_required_dir, exist_ok=True)
+    except OSError as _exc:
+        raise SystemExit(
+            f"[athan-system] Cannot create required directory '{_required_dir}': {_exc}\n"
+            f"           Check filesystem permissions, or set ATHAN_DATA_DIR to a "
+            f"writable location (currently: {DATA_DIR})."
+        )
 
 # Log rotation: 10MB max, keep 5 backups
-health_log_path = os.path.join(logs_dir, 'health.log')
+health_log_path = os.path.join(LOGS_DIR, 'health.log')
 health_handler = RotatingFileHandler(
     health_log_path, maxBytes=10 * 1024 * 1024, backupCount=5
 )
@@ -167,7 +188,7 @@ _app_logger.setLevel(getattr(logging, LOG_LEVEL_NAME, logging.INFO))
 _app_logger.propagate = False  # Prevent double stdout output
 
 # Operational log file handler (athan.log)
-operational_log_path = os.path.join(logs_dir, 'athan.log')
+operational_log_path = os.path.join(LOGS_DIR, 'athan.log')
 operational_handler = RotatingFileHandler(
     operational_log_path, maxBytes=10 * 1024 * 1024, backupCount=5
 )
@@ -388,6 +409,18 @@ def load_settings():
         with open(SETTINGS_FILE, 'r') as f:
             existing_settings = json.load(f)
 
+        # Convert old prayer key format (Fajr -> fajr) if needed.
+        # This must happen BEFORE the defaults merge below: otherwise the
+        # lowercase defaults (fajr, dhuhr, ...) are merged into the dict
+        # first and would overwrite the user's legacy values (e.g. a
+        # legacy {"Fajr": false} would silently come back enabled).
+        if isinstance(existing_settings.get('enabled_prayers'), dict):
+            old_prayers = existing_settings['enabled_prayers'].copy()
+            existing_settings['enabled_prayers'] = {}
+            for prayer, enabled in old_prayers.items():
+                prayer_key = prayer.lower()
+                existing_settings['enabled_prayers'][prayer_key] = enabled
+
         # Merge existing settings with defaults
         for key, value in defaults.items():
             if key not in existing_settings:
@@ -397,14 +430,6 @@ def load_settings():
                 for nested_key, nested_value in value.items():
                     if nested_key not in existing_settings[key]:
                         existing_settings[key][nested_key] = nested_value
-
-        # Convert old prayer key format (Fajr -> fajr) if needed
-        if 'enabled_prayers' in existing_settings:
-            old_prayers = existing_settings['enabled_prayers'].copy()
-            existing_settings['enabled_prayers'] = {}
-            for prayer, enabled in old_prayers.items():
-                prayer_key = prayer.lower()
-                existing_settings['enabled_prayers'][prayer_key] = enabled
 
         return existing_settings
 
@@ -442,6 +467,10 @@ except Exception:
             self.config = {}
         def after_request(self, func):
             return func
+        def errorhandler(self, code):
+            def decorator(f):
+                return f
+            return decorator
         def route(self, *args, **kwargs):
             def decorator(f):
                 return f
@@ -471,6 +500,29 @@ def add_security_headers(response):
 
     return response
 app.config['MAX_CONTENT_LENGTH'] = MAX_FILE_SIZE
+
+
+@app.errorhandler(413)
+def request_entity_too_large(_error):
+    """Return a JSON error when a request body exceeds MAX_CONTENT_LENGTH."""
+    return jsonify({
+        'success': False,
+        'error': (
+            f"Request too large. The maximum audio file size is "
+            f"{MAX_AUDIO_FILE_MB} MB - please upload a smaller file."
+        )
+    }), 413
+
+
+@app.route('/audio/<path:filename>')
+def serve_audio(filename):
+    """Serve user audio files from the persistent data directory.
+
+    Audio lives under DATA_DIR/audio (not app/static) since v1.3.2 so personal
+    audio survives updates and backs up with the rest of the application data.
+    send_from_directory safely rejects path-traversal attempts.
+    """
+    return send_from_directory(AUDIO_DIR, filename)
 
 # ===== UTILITIES =====
 def get_server_ip():
@@ -586,10 +638,10 @@ def log_health_message(message, level="INFO"):
     """Log health monitoring messages with rotation.
 
     Writes to both health.log file and the app logger (stdout + operational log).
+    The handlers apply their own timestamp/level prefixes, so the raw message is
+    passed through unchanged (v1.3.1 pre-formatted it here, producing doubled
+    prefixes in health.log, athan.log and stdout - fixed in v1.3.2).
     """
-    timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-    log_message = f"[{timestamp}] {level}: {message}"
-
     # Write to rotating health log file directly (always, regardless of LOG_TO_FILE)
     try:
         level_map = {
@@ -598,12 +650,12 @@ def log_health_message(message, level="INFO"):
             "ERROR": logging.ERROR,
             "CRITICAL": logging.CRITICAL,
         }
-        health_handler.log(level_map.get(level, logging.INFO), log_message)
+        health_handler.log(level_map.get(level, logging.INFO), message)
     except Exception:
         pass
 
     # Route through app logger for stdout and operational log
-    _log(level.lower(), log_message)
+    _log(level.lower(), message)
 
 def check_memory_usage():
     """Check current memory usage"""
@@ -1048,7 +1100,7 @@ def play_athan(prayer_name=None):
             else:
                 return False
 
-        media_url = f"http://{server_ip}:{PORT}/static/audio/{audio_file}"
+        media_url = f"http://{server_ip}:{PORT}/audio/{audio_file}"
         _log('info', f"Casting {prayer_name or 'Default'} Athan from URL: {media_url}")
 
         # Set timeouts for media operations
@@ -1110,11 +1162,15 @@ def schedule_today_prayers():
         if not settings['enabled_prayers'].get(prayer_key, False):
             continue
 
-        # Convert decimal time to datetime
+        # Convert decimal hours to a datetime with full precision (v1.3.1
+        # truncated to whole minutes, firing prayers up to 59s early; fixed
+        # in v1.3.2 by keeping the fractional part as a timedelta).
         hours = int(decimal_time)
-        minutes = int((decimal_time - hours) * 60)
+        fractional_minutes = (decimal_time - hours) * 60
 
-        run_time = tz.localize(datetime(now.year, now.month, now.day, hours, minutes))
+        run_time = tz.localize(
+            datetime(now.year, now.month, now.day, hours)
+        ) + timedelta(minutes=fractional_minutes)
 
         # Only schedule if time hasn't passed today
         if run_time > now:
@@ -1125,7 +1181,7 @@ def schedule_today_prayers():
                 run_date=run_time,
                 id=job_id
             )
-            _log('info', f"Scheduled {prayer_name.title()} at {run_time.strftime('%H:%M')}")
+            _log('info', f"Scheduled {prayer_name.title()} at {run_time.strftime('%H:%M:%S')}")
 
 def get_today_prayer_times():
     """Get formatted prayer times for today in chronological order"""
@@ -1472,7 +1528,7 @@ def get_timezone_for_coordinates(latitude, longitude):
         return None
 
 def get_available_audio_files():
-    """Get list of available audio files from static/audio directory"""
+    """Get list of available audio files from the audio data directory"""
     audio_files = []
 
     if os.path.exists(AUDIO_DIR):
@@ -1486,12 +1542,12 @@ def get_available_audio_files():
 
 @app.route('/api/audio-files')
 def api_audio_files():
-    """Get available audio files from static/audio directory"""
+    """Get available audio files from the audio data directory"""
     return jsonify({"audio_files": get_available_audio_files()})
 
 @app.route('/api/upload-audio', methods=['POST'])
 def upload_audio():
-    """Upload audio file to static/audio directory"""
+    """Upload audio file to the audio data directory"""
     try:
         # Check if file is present in request
         if 'audio_file' not in request.files:
@@ -1521,7 +1577,12 @@ def upload_audio():
                 "error": f"File '{filename}' already exists"
             }), 400
 
-        # Check file size limit
+        # Declared-size pre-check. NOTE: multipart parts sent by browsers
+        # carry no per-part Content-Length header, so this is None for real
+        # uploads and cannot be relied on - the authoritative per-file limit
+        # is enforced on the actual saved size below (v1.3.1 relied solely on
+        # this check plus a 16 MB framework cap, making the advertised 50 MB
+        # limit unusable - fixed in v1.3.2).
         file_size_mb = file.content_length / (1024 * 1024) if file.content_length else 0
         if file_size_mb > MAX_AUDIO_FILE_MB:
             return jsonify({
@@ -1529,33 +1590,61 @@ def upload_audio():
                 "error": f"File too large: {file_size_mb:.1f}MB (max {MAX_AUDIO_FILE_MB}MB)"
             }), 400
 
-        # Check total audio storage limit
-        current_total_mb = 0
-        try:
-            if os.path.exists(AUDIO_DIR):
-                for f in os.listdir(AUDIO_DIR):
-                    fp = os.path.join(AUDIO_DIR, f)
-                    if os.path.isfile(fp):
-                        current_total_mb += os.path.getsize(fp) / (1024 * 1024)
-        except OSError:
-            pass
-
-        if current_total_mb + file_size_mb > MAX_AUDIO_TOTAL_MB:
-            return jsonify({
-                "success": False,
-                "error": f"Audio storage nearly full: {current_total_mb:.1f}MB / {MAX_AUDIO_TOTAL_MB}MB"
-            }), 413
-
         # Save the file
         file.save(file_path)
 
-        _log('info', f"Audio file uploaded: {filename} ({file_size_mb:.1f}MB)")
+        # Enforce the per-file limit on the actual saved size
+        actual_size_mb = os.path.getsize(file_path) / (1024 * 1024)
+        if actual_size_mb > MAX_AUDIO_FILE_MB:
+            try:
+                os.remove(file_path)
+            except OSError:
+                pass
+            _log('warning', f"Rejected oversized upload: {filename} ({actual_size_mb:.1f}MB)")
+            return jsonify({
+                "success": False,
+                "error": f"File too large: {actual_size_mb:.1f}MB (max {MAX_AUDIO_FILE_MB}MB)"
+            }), 400
+
+        # Check total audio storage limit (sums real sizes on disk, including
+        # the file just saved)
+        current_total_mb = 0
+        try:
+            for f in os.listdir(AUDIO_DIR):
+                fp = os.path.join(AUDIO_DIR, f)
+                if os.path.isfile(fp):
+                    current_total_mb += os.path.getsize(fp) / (1024 * 1024)
+        except OSError:
+            pass
+
+        if current_total_mb > MAX_AUDIO_TOTAL_MB:
+            try:
+                os.remove(file_path)
+            except OSError:
+                pass
+            return jsonify({
+                "success": False,
+                "error": f"Audio storage full: {current_total_mb:.1f}MB / {MAX_AUDIO_TOTAL_MB}MB"
+            }), 413
+
+        _log('info', f"Audio file uploaded: {filename} ({actual_size_mb:.1f}MB)")
 
         return jsonify({
             "success": True,
             "message": f"File '{filename}' uploaded successfully",
             "filename": filename
         })
+
+    except RequestEntityTooLarge:
+        # Raised by the framework while parsing the multipart body when the
+        # request exceeds MAX_CONTENT_LENGTH. Return the same clear message
+        # the endpoint's own size check uses (v1.3.1 surfaced this as an
+        # opaque 500 - fixed in v1.3.2).
+        _log('warning', "Rejected oversized upload request")
+        return jsonify({
+            "success": False,
+            "error": f"File too large (max {MAX_AUDIO_FILE_MB}MB per file)"
+        }), 413
 
     except Exception as e:
         _log('error', f"Error uploading file: {e}")
@@ -1700,7 +1789,7 @@ def set_volume():
 
 @app.route('/api/delete-audio', methods=['DELETE'])
 def delete_audio():
-    """Delete audio file from static/audio directory"""
+    """Delete audio file from the audio data directory"""
     try:
         data = request.json
         filename = data.get('filename', '').strip()

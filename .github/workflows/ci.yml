@@ -2,52 +2,126 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, release/v1.3.2]
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
-  lint-and-validate:
+  python:
+    name: Python (${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11"]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
 
-      - name: Syntax check
-        run: python -m py_compile athan_controller.py
+      - name: Byte-compile all sources
+        run: python -m compileall -q app scripts
 
-      - name: Validate Docker Compose configuration
-        run: docker compose config --quiet
+      - name: Run pytest suite
+        # conftest.py isolates every test in a fresh ATHAN_DATA_DIR temp
+        # directory before importing the controller, so no persistent state
+        # is touched here.
+        run: python -m pytest tests/ -q
 
-  docker-build:
+  shellcheck:
+    name: Shell scripts
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build Docker image
+      - name: Install shellcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+
+      - name: Syntax check (bash -n) and shellcheck
+        run: |
+          shopt -s nullglob
+          scripts=(scripts/*.sh)
+          if [ ${#scripts[@]} -eq 0 ]; then
+            echo "No shell scripts found; nothing to check."
+            exit 0
+          fi
+          for script in "${scripts[@]}"; do
+            echo "::group::$script"
+            bash -n "$script"
+            shellcheck "$script"
+            echo "::endgroup::"
+          done
+
+  docker-build:
+    name: Docker image build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image (no push, no registry)
         run: docker build -t athan-system:ci .
 
-      - name: Smoke test container startup
+  compose-config:
+    name: Docker Compose validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate compose file
+        run: docker compose config -q
+
+  docs-links:
+    name: Docs relative-link check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check relative links in README.md and docs/**/*.md
         run: |
-          docker run -d --name athan-ci -p 127.0.0.1:62011:62011 athan-system:ci
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:62011/ > /dev/null 2>&1; then
-              echo "Application responded"
-              docker rm -f athan-ci
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "Application failed to start; dumping logs"
-          docker logs athan-ci
-          docker rm -f athan-ci
-          exit 1
+          python3 - <<'PY'
+          import glob
+          import os
+          import re
+          import sys
+
+          files = ['README.md'] + sorted(
+              glob.glob('docs/**/*.md', recursive=True))
+          link_re = re.compile(
+              r'!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
+          broken = []
+          checked = 0
+          for path in files:
+              if not os.path.isfile(path):
+                  continue
+              with open(path, encoding='utf-8') as fh:
+                  text = fh.read()
+              for match in link_re.finditer(text):
+                  target = match.group(1).split('#')[0].strip()
+                  if not target:
+                      continue  # pure in-page anchor
+                  if re.match(r'^[a-zA-Z][a-zA-Z0-9+.-]*:', target):
+                      continue  # http:, mailto:, etc.
+                  if target.startswith('/'):
+                      continue  # site-absolute, not a repo path
+                  checked += 1
+                  resolved = os.path.normpath(
+                      os.path.join(os.path.dirname(path), target))
+                  if not os.path.exists(resolved):
+                      broken.append(f'{path}: {match.group(1)}')
+          if broken:
+              print('Broken relative links/images:')
+              for item in broken:
+                  print('  ' + item)
+              sys.exit(1)
+          print(f'OK: {checked} relative links checked, none broken.')
+          PY

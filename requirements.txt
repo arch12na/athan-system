@@ -2,6 +2,10 @@ Flask==2.3.3
 pychromecast==13.0.8
 pytz==2023.3
 APScheduler==3.10.4
-yt-dlp==2026.12.6
+# yt-dlp 2026.12.6 requires Python >= 3.11. On older interpreters (e.g. the
+# Python 3.10 that ships with Ubuntu 22.04 / Debian 11) install the newest
+# release that still supports them.
+yt-dlp==2026.12.6; python_version >= "3.11"
+yt-dlp==2026.10.21; python_version < "3.11"
 psutil==5.9.8
 hijridate==2.3.0
