@@ -5,7 +5,7 @@ version: "3.8"
 
 services:
   athan:
-    container_name: athan-system-v13
+    container_name: athan-system-v131
     build: .
     restart: unless-stopped
     network_mode: host
@@ -15,3 +15,9 @@ services:
       - ./static_v13/audio:/app/static/audio
     environment:
       - PORT=62011
+      - LOG_LEVEL=INFO
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

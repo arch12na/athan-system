@@ -119,6 +119,14 @@ TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
 AUDIO_DIR = os.path.join(STATIC_DIR, 'audio')
 PORT = int(os.getenv('PORT', 62011))
 
+# Logging configuration
+LOG_LEVEL_NAME = os.getenv('LOG_LEVEL', 'INFO').upper()
+LOG_TO_FILE = os.getenv('LOG_TO_FILE', 'true').lower() in ('true', '1', 'yes')
+
+# Audio storage limits
+MAX_AUDIO_TOTAL_MB = 500  # Maximum total audio directory size in MB
+MAX_AUDIO_FILE_MB = 50    # Maximum single audio file size in MB
+
 # File upload settings
 ALLOWED_EXTENSIONS = {'mp3', 'wav', 'm4a', 'aac', 'ogg'}
 MAX_FILE_SIZE = 16 * 1024 * 1024  # 16MB max file size
@@ -151,6 +159,36 @@ health_handler = RotatingFileHandler(
     health_log_path, maxBytes=10 * 1024 * 1024, backupCount=5
 )
 health_handler.setFormatter(logging.Formatter('[%(asctime)s] %(levelname)s: %(message)s'))
+
+# ===== LOGGING INFRASTRUCTURE =====
+# Root application logger
+_app_logger = logging.getLogger('athan')
+_app_logger.setLevel(getattr(logging, LOG_LEVEL_NAME, logging.INFO))
+_app_logger.propagate = False  # Prevent double stdout output
+
+# Operational log file handler (athan.log)
+operational_log_path = os.path.join(logs_dir, 'athan.log')
+operational_handler = RotatingFileHandler(
+    operational_log_path, maxBytes=10 * 1024 * 1024, backupCount=5
+)
+operational_handler.setFormatter(logging.Formatter('[%(asctime)s] %(levelname)s: %(message)s'))
+
+# Stdout handler for container log capture
+_stdout_handler = logging.StreamHandler(sys.stdout)
+_stdout_handler.setFormatter(logging.Formatter('[%(asctime)s] %(levelname)s: %(message)s'))
+
+if LOG_TO_FILE:
+    _app_logger.addHandler(health_handler)
+    _app_logger.addHandler(operational_handler)
+_app_logger.addHandler(_stdout_handler)
+
+
+def _log(level, message):
+    """Log a message at the given level through the app logger."""
+    try:
+        getattr(_app_logger, level)(message)
+    except Exception:
+        pass
 
 # ===== PRAYER TIME CALCULATIONS =====
 class PrayerTimeCalculator:
@@ -469,7 +507,7 @@ def cleanup_old_connections():
         if current_time - LAST_CLEANUP < CLEANUP_INTERVAL:
             return
 
-        print("Cleaning up old connections...")
+        _log('info', "Cleaning up old connections...")
 
         # Clean up old cached connections
         expired_keys = []
@@ -488,7 +526,7 @@ def cleanup_old_connections():
         # Force garbage collection
         gc.collect()
         LAST_CLEANUP = current_time
-        print(f"Cleaned up {len(expired_keys)} old connections")
+        _log('debug', f"Cleaned up {len(expired_keys)} old connections")
 
 def get_cast():
     """Discover and return the named Chromecast device with connection management."""
@@ -513,7 +551,7 @@ def get_cast():
                     del CAST_CACHE[cast_name]
 
     try:
-        print(f"Discovering Chromecast device: {cast_name}")
+        _log('debug', f"Discovering Chromecast device: {cast_name}")
         # Set a shorter timeout for discovery
         chromecasts, browser = pychromecast.get_chromecasts(timeout=10)
 
@@ -533,24 +571,26 @@ def get_cast():
 
             return cast
         else:
-            print(f"Cast device '{cast_name}' not found")
+            _log('warning', f"Cast device '{cast_name}' not found")
             # Clean up browser
             if browser:
                 browser.stop_discovery()
             return None
 
     except Exception as e:
-        print(f"Error finding cast: {e}")
+        _log('error', f"Error finding cast: {e}")
         return None
 
 # ===== HEALTH MONITORING =====
 def log_health_message(message, level="INFO"):
-    """Log health monitoring messages with rotation"""
+    """Log health monitoring messages with rotation.
+
+    Writes to both health.log file and the app logger (stdout + operational log).
+    """
     timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     log_message = f"[{timestamp}] {level}: {message}"
-    print(log_message)
 
-    # Also log to rotating file handler
+    # Write to rotating health log file directly (always, regardless of LOG_TO_FILE)
     try:
         level_map = {
             "INFO": logging.INFO,
@@ -562,6 +602,9 @@ def log_health_message(message, level="INFO"):
     except Exception:
         pass
 
+    # Route through app logger for stdout and operational log
+    _log(level.lower(), log_message)
+
 def check_memory_usage():
     """Check current memory usage"""
     try:
@@ -572,7 +615,7 @@ def check_memory_usage():
             log_health_message(f"Memory usage critical: {memory_mb:.1f}MB (limit: {MAX_MEMORY_MB}MB)", "WARNING")
             return False
         else:
-            log_health_message(f"Memory usage OK: {memory_mb:.1f}MB")
+            _log('debug', f"Memory usage OK: {memory_mb:.1f}MB")
             return True
     except Exception as e:
         log_health_message(f"Error checking memory: {e}", "ERROR")
@@ -588,7 +631,7 @@ def check_open_files():
             log_health_message(f"Open files critical: {open_files} (limit: {MAX_OPEN_FILES})", "WARNING")
             return False
         else:
-            log_health_message(f"Open files OK: {open_files}")
+            _log('debug', f"Open files OK: {open_files}")
             return True
     except Exception as e:
         log_health_message(f"Error checking open files: {e}", "ERROR")
@@ -604,13 +647,87 @@ def check_uptime():
             return False
         else:
             if MAX_UPTIME_HOURS > 0:
-                log_health_message(f"Uptime OK: {uptime_hours:.1f}h")
+                _log('debug', f"Uptime OK: {uptime_hours:.1f}h")
             else:
-                log_health_message(f"Uptime: {uptime_hours:.1f}h (unlimited)")
+                _log('debug', f"Uptime: {uptime_hours:.1f}h (unlimited)")
             return True
     except Exception as e:
         log_health_message(f"Error checking uptime: {e}", "ERROR")
         return True
+
+def check_disk_space():
+    """Check available disk space on the root filesystem.
+
+    Returns True if disk usage is below 80%, False if above 90%.
+    Logs warnings at 80%, 90%, and 95% thresholds.
+    """
+    try:
+        usage = shutil.disk_usage('/')
+        total_gb = usage.total / (1024 ** 3)
+        used_gb = usage.used / (1024 ** 3)
+        free_gb = usage.free / (1024 ** 3)
+        percent_used = (usage.used / usage.total) * 100 if usage.total > 0 else 0
+
+        if percent_used >= 95:
+            log_health_message(
+                f"Disk space critical: {percent_used:.1f}% used ({used_gb:.1f}GB / {total_gb:.1f}GB, {free_gb:.2f}GB free)",
+                "CRITICAL"
+            )
+            return False
+        elif percent_used >= 90:
+            log_health_message(
+                f"Disk space warning: {percent_used:.1f}% used ({used_gb:.1f}GB / {total_gb:.1f}GB, {free_gb:.2f}GB free)",
+                "WARNING"
+            )
+            return False
+        elif percent_used >= 80:
+            log_health_message(
+                f"Disk space caution: {percent_used:.1f}% used ({used_gb:.1f}GB / {total_gb:.1f}GB, {free_gb:.2f}GB free)",
+                "WARNING"
+            )
+            return True
+        else:
+            _log('debug', f"Disk space OK: {percent_used:.1f}% used ({used_gb:.1f}GB / {total_gb:.1f}GB, {free_gb:.2f}GB free)")
+            return True
+    except Exception as e:
+        log_health_message(f"Error checking disk space: {e}", "ERROR")
+        return True  # Don't restart on check error
+
+def check_audio_storage():
+    """Check audio directory storage usage.
+
+    Returns True if within limits, False if exceeded.
+    """
+    try:
+        if not os.path.exists(AUDIO_DIR):
+            return True
+
+        total_bytes = 0
+        file_count = 0
+        for root, dirs, files in os.walk(AUDIO_DIR):
+            for f in files:
+                fp = os.path.join(root, f)
+                try:
+                    total_bytes += os.path.getsize(fp)
+                    file_count += 1
+                except OSError:
+                    pass
+
+        total_mb = total_bytes / (1024 * 1024)
+        max_bytes = MAX_AUDIO_TOTAL_MB * 1024 * 1024
+
+        if total_bytes > max_bytes:
+            log_health_message(
+                f"Audio storage exceeded: {total_mb:.1f}MB / {MAX_AUDIO_TOTAL_MB}MB ({file_count} files)",
+                "WARNING"
+            )
+            return False
+
+        _log('debug', f"Audio storage OK: {total_mb:.1f}MB ({file_count} files)")
+        return True
+    except Exception as e:
+        _log('error', f"Error checking audio storage: {e}")
+        return True  # Don't restart on check error
 
 def restart_application():
     """Restart the application gracefully"""
@@ -642,7 +759,9 @@ def perform_health_check():
     checks = [
         ("Memory usage", check_memory_usage),
         ("Open files", check_open_files),
-        ("Uptime", check_uptime)
+        ("Uptime", check_uptime),
+        ("Disk space", check_disk_space),
+        ("Audio storage", check_audio_storage),
     ]
 
     failed_checks = []
@@ -672,7 +791,7 @@ def get_available_casts():
 
         return cast_names
     except Exception as e:
-        print(f"Error getting available casts: {e}")
+        _log('error', f"Error getting available casts: {e}")
         return []
 
 def allowed_file(filename):
@@ -704,8 +823,23 @@ def download_youtube_audio(url, filename):
         if os.path.exists(output_path):
             return False, f"File '{safe_filename}' already exists"
 
-        print(f"Downloading from URL: {url}")
-        print(f"Target output path: {output_path}")
+        # Check total audio storage before downloading
+        current_total_bytes = 0
+        try:
+            if os.path.exists(AUDIO_DIR):
+                for f in os.listdir(AUDIO_DIR):
+                    fp = os.path.join(AUDIO_DIR, f)
+                    if os.path.isfile(fp):
+                        current_total_bytes += os.path.getsize(fp)
+        except OSError:
+            pass
+
+        max_bytes = MAX_AUDIO_TOTAL_MB * 1024 * 1024
+        if current_total_bytes > max_bytes:
+            current_mb = current_total_bytes / (1024 * 1024)
+            return False, f"Audio storage full: {current_mb:.1f}MB / {MAX_AUDIO_TOTAL_MB}MB"
+
+        _log('info', f"Starting YouTube download: {url} -> {safe_filename}")
 
         # Configure yt-dlp options
         ydl_opts = {
@@ -756,9 +890,9 @@ def download_youtube_audio(url, filename):
 
         if ffmpeg_path:
             ydl_opts['ffmpeg_location'] = ffmpeg_path
-            print(f"Found ffmpeg at: {ffmpeg_path}")
+            _log('debug', f"Found ffmpeg at: {ffmpeg_path}")
         else:
-            print("Warning: ffmpeg not found, trying fallback methods")
+            _log('warning', "ffmpeg not found, trying fallback methods")
             # Set explicit paths as fallback
             ydl_opts['ffmpeg_location'] = '/usr/bin'
 
@@ -767,14 +901,14 @@ def download_youtube_audio(url, filename):
             # First, extract info to verify the video exists
             info = ydl.extract_info(url, download=False)
             video_title = info.get('title', 'Unknown')
-            print(f"Found video: {video_title}")
+            _log('info', f"Found video: {video_title}")
 
             # Now download
             ydl.download([url])
 
         # Check if the file was created with the expected name
         if os.path.exists(output_path):
-            print(f"Successfully downloaded: {safe_filename}")
+            _log('info', f"Successfully downloaded: {safe_filename}")
             return True, f"Successfully downloaded '{safe_filename}'"
 
         # If exact filename not found, look for any mp3 files with the base name
@@ -788,14 +922,14 @@ def download_youtube_audio(url, filename):
             found_file = found_files[0]
             old_path = os.path.join(AUDIO_DIR, found_file)
             os.rename(old_path, output_path)
-            print(f"Renamed {found_file} to {safe_filename}")
+            _log('info', f"Renamed {found_file} to {safe_filename}")
             return True, f"Successfully downloaded and renamed to '{safe_filename}'"
 
         return False, f"Download completed but output file not found: {safe_filename}"
 
     except yt_dlp.utils.DownloadError as e:
         error_msg = str(e)
-        print(f"yt-dlp download error: {error_msg}")
+        _log('error', f"yt-dlp download error: {error_msg}")
         if "Video unavailable" in error_msg:
             return False, "Video is unavailable or private"
         elif "not available" in error_msg.lower():
@@ -803,7 +937,7 @@ def download_youtube_audio(url, filename):
         else:
             return False, f"Download error: {error_msg}"
     except Exception as e:
-        print(f"Error downloading YouTube audio: {e}")
+        _log('error', f"Error downloading YouTube audio: {e}")
         import traceback
         traceback.print_exc()
         return False, f"Download failed: {str(e)}"
@@ -818,7 +952,7 @@ def _enforce_volume(cast, target_volume_0_to_1, max_retries=3):
         try:
             # Ensure the cast object is alive
             if hasattr(cast, 'status') and cast.status is None:
-                print("  Volume: device status is None, skipping")
+                _log('debug', f"  Volume: device status is None, skipping")
                 return False
 
             cast.set_volume(target_volume_0_to_1)
@@ -831,19 +965,19 @@ def _enforce_volume(cast, target_volume_0_to_1, max_retries=3):
                 actual = cast.status.volume.get('volume', 0) if isinstance(cast.status.volume, dict) else cast.status.volume
                 if isinstance(actual, (int, float)):
                     diff = abs(actual - target_volume_0_to_1)
-                    print(f"  Volume set to {target_volume_0_to_1:.2f}, verified {actual:.2f} (diff {diff:.3f})")
+                    _log('debug', f"  Volume set to {target_volume_0_to_1:.2f}, verified {actual:.2f} (diff {diff:.3f})")
                     if diff < 0.05:
                         return True
                 else:
-                    print(f"  Volume set to {target_volume_0_to_1:.2f}, verified (type {type(actual).__name__})")
+                    _log('debug', f"  Volume set to {target_volume_0_to_1:.2f}, verified (type {type(actual).__name__})")
                     return True
             else:
                 # No status available — trust the set_volume call
-                print(f"  Volume set to {target_volume_0_to_1:.2f} (no status to verify)")
+                _log('debug', f"  Volume set to {target_volume_0_to_1:.2f} (no status to verify)")
                 return True
 
         except Exception as e:
-            print(f"  Volume set attempt {attempt}/{max_retries} failed: {e}")
+            _log('warning', f"  Volume set attempt {attempt}/{max_retries} failed: {e}")
             if attempt < max_retries:
                 time.sleep(0.2)
                 # Try refreshing the connection
@@ -853,7 +987,7 @@ def _enforce_volume(cast, target_volume_0_to_1, max_retries=3):
                 except Exception:
                     pass
 
-    print(f"  Volume enforcement failed after {max_retries} attempts")
+    _log('warning', f"  Volume enforcement failed after {max_retries} attempts")
     return False
 
 
@@ -863,7 +997,7 @@ def play_athan(prayer_name=None):
     if not cast:
         with SETTINGS_LOCK:
             cast_name = settings['cast_name']
-        print(f"Cast '{cast_name}' not found.")
+        _log('error', f"Cast '{cast_name}' not found.")
         return False
 
     # Read the latest volume from settings (never use cached values)
@@ -873,13 +1007,13 @@ def play_athan(prayer_name=None):
         athan_files = settings.get('athan_files', {}).copy()
         cast_name = settings['cast_name']
     target_vol = max(0.0, min(1.0, target_vol_pct / 100.0))
-    print(f"Enforcing Athan volume: {target_vol_pct}% ({target_vol:.2f})")
+    _log('info', f"Enforcing Athan volume: {target_vol_pct}% ({target_vol:.2f})")
 
     try:
         # Enforce volume BEFORE any media operation
         volume_ok = _enforce_volume(cast, target_vol)
         if not volume_ok:
-            print(f"WARNING: Could not enforce volume to {target_vol:.2f}, proceeding with current volume")
+            _log('warning', f"Could not enforce volume to {target_vol:.2f}, proceeding with current volume")
 
         mc = cast.media_controller
         server_ip = get_server_ip()
@@ -893,7 +1027,7 @@ def play_athan(prayer_name=None):
                 available_files = get_available_audio_files()
                 if available_files:
                     audio_file = random.choice(available_files)
-                    print(f"Random selection: {audio_file}")
+                    _log('debug', f"Random selection: {audio_file}")
                 else:
                     return False  # No files available
         elif prayer_name == 'default' or not prayer_name:
@@ -901,21 +1035,21 @@ def play_athan(prayer_name=None):
             available_files = get_available_audio_files()
             if available_files:
                 audio_file = random.choice(available_files)
-                print(f"Test athan - random selection: {audio_file}")
+                _log('debug', f"Test athan - random selection: {audio_file}")
             else:
-                print("No audio files available for test athan")
+                _log('error', "No audio files available for test athan")
                 return False
         else:
             # Fallback for unknown prayer names
             available_files = get_available_audio_files()
             if available_files:
                 audio_file = random.choice(available_files)
-                print(f"Fallback - random selection: {audio_file}")
+                _log('debug', f"Fallback - random selection: {audio_file}")
             else:
                 return False
 
         media_url = f"http://{server_ip}:{PORT}/static/audio/{audio_file}"
-        print(f"Casting {prayer_name or 'Default'} Athan from URL: {media_url}")
+        _log('info', f"Casting {prayer_name or 'Default'} Athan from URL: {media_url}")
 
         # Set timeouts for media operations
         mc.play_media(media_url, 'audio/mp3')
@@ -924,17 +1058,17 @@ def play_athan(prayer_name=None):
         try:
             mc.block_until_active(timeout=30)
         except:
-            print("Warning: Timeout waiting for media to become active")
+            _log('warning', "Timeout waiting for media to become active")
 
         mc.play()
-        print(f"{prayer_name or 'Default'} Athan casted successfully.")
+        _log('info', f"{prayer_name or 'Default'} Athan casted successfully.")
 
         # Don't keep reference to media controller
         mc = None
         return True
 
     except Exception as e:
-        print(f"Error playing athan: {e}")
+        _log('error', f"Error playing athan: {e}")
         # Clear any cached connection on error
         with CAST_LOCK:
             if cast_name in CAST_CACHE:
@@ -991,7 +1125,7 @@ def schedule_today_prayers():
                 run_date=run_time,
                 id=job_id
             )
-            print(f"Scheduled {prayer_name.title()} at {run_time.strftime('%H:%M')}")
+            _log('info', f"Scheduled {prayer_name.title()} at {run_time.strftime('%H:%M')}")
 
 def get_today_prayer_times():
     """Get formatted prayer times for today in chronological order"""
@@ -1250,7 +1384,7 @@ def api_play_athan():
 
     def play_async():
         success = play_athan(prayer_name)
-        print(f"Athan playback {'successful' if success else 'failed'}")
+        _log('info', f"Athan playback {'successful' if success else 'failed'}")
 
     threading.Thread(target=play_async, daemon=True).start()
     return jsonify({"success": True, "message": f"Playing {prayer_name} athan"})
@@ -1281,7 +1415,7 @@ def get_timezone_for_coordinates(latitude, longitude):
         timezone = tf.timezone_at(lat=latitude, lng=longitude)
         return timezone
     except ImportError:
-        print("timezonefinder not available, trying alternative methods")
+        _log('warning', "timezonefinder not available, trying alternative methods")
         # Fallback: use a simple web API for timezone lookup
         try:
             # Use a free timezone API
@@ -1331,10 +1465,10 @@ def get_timezone_for_coordinates(latitude, longitude):
 
             return None  # Can't determine timezone
         except Exception as e:
-            print(f"Timezone lookup error: {e}")
+            _log('error', f"Timezone lookup error: {e}")
             return None
     except Exception as e:
-        print(f"Timezone detection error: {e}")
+        _log('error', f"Timezone detection error: {e}")
         return None
 
 def get_available_audio_files():
@@ -1387,10 +1521,35 @@ def upload_audio():
                 "error": f"File '{filename}' already exists"
             }), 400
 
+        # Check file size limit
+        file_size_mb = file.content_length / (1024 * 1024) if file.content_length else 0
+        if file_size_mb > MAX_AUDIO_FILE_MB:
+            return jsonify({
+                "success": False,
+                "error": f"File too large: {file_size_mb:.1f}MB (max {MAX_AUDIO_FILE_MB}MB)"
+            }), 400
+
+        # Check total audio storage limit
+        current_total_mb = 0
+        try:
+            if os.path.exists(AUDIO_DIR):
+                for f in os.listdir(AUDIO_DIR):
+                    fp = os.path.join(AUDIO_DIR, f)
+                    if os.path.isfile(fp):
+                        current_total_mb += os.path.getsize(fp) / (1024 * 1024)
+        except OSError:
+            pass
+
+        if current_total_mb + file_size_mb > MAX_AUDIO_TOTAL_MB:
+            return jsonify({
+                "success": False,
+                "error": f"Audio storage nearly full: {current_total_mb:.1f}MB / {MAX_AUDIO_TOTAL_MB}MB"
+            }), 413
+
         # Save the file
         file.save(file_path)
 
-        print(f"Audio file uploaded successfully: {filename}")
+        _log('info', f"Audio file uploaded: {filename} ({file_size_mb:.1f}MB)")
 
         return jsonify({
             "success": True,
@@ -1399,7 +1558,7 @@ def upload_audio():
         })
 
     except Exception as e:
-        print(f"Error uploading file: {e}")
+        _log('error', f"Error uploading file: {e}")
         return jsonify({
             "success": False,
             "error": f"Upload failed: {str(e)}"
@@ -1443,7 +1602,7 @@ def lookup_coordinates():
             # Get timezone for the coordinates
             timezone = get_timezone_for_coordinates(latitude, longitude)
 
-            print(f"Geocoding success: {location} -> {latitude}, {longitude}, timezone: {timezone}")
+            _log('info', f"Geocoding success: {location} -> {latitude}, {longitude}, timezone: {timezone}")
             response_data = {
                 "success": True,
                 "latitude": latitude,
@@ -1462,13 +1621,13 @@ def lookup_coordinates():
             }), 404
 
     except urllib.error.URLError as e:
-        print(f"Geocoding network error: {e}")
+        _log('error', f"Geocoding network error: {e}")
         return jsonify({
             "success": False,
             "error": "Unable to connect to geocoding service. Please check your internet connection."
         }), 500
     except Exception as e:
-        print(f"Geocoding error: {e}")
+        _log('error', f"Geocoding error: {e}")
         return jsonify({
             "success": False,
             "error": "An error occurred while looking up the location. Please try again."
@@ -1506,13 +1665,13 @@ def download_youtube():
         success, message = download_youtube_audio(url, filename)
 
         if success:
-            print(f"YouTube audio downloaded successfully: {filename}")
+            _log('info', f"YouTube audio downloaded successfully: {filename}")
             return jsonify({"success": True, "message": message, "filename": filename})
         else:
             return jsonify({"success": False, "error": message}), 400
 
     except Exception as e:
-        print(f"Error in YouTube download endpoint: {e}")
+        _log('error', f"Error in YouTube download endpoint: {e}")
         return jsonify({"success": False, "error": f"Download failed: {str(e)}"}), 500
 
 @app.route('/favicon.ico')
@@ -1581,7 +1740,7 @@ def delete_audio():
                 settings['athan_files'][prayer] = ''
             save_settings(settings)
 
-            print(f"Audio file deleted: {filename} (was used for: {', '.join(currently_used)})")
+            _log('info', f"Audio file deleted: {filename} (was used for: {', '.join(currently_used)})")
             return jsonify({
                 "success": True,
                 "message": f"File '{filename}' deleted successfully. Removed from {', '.join(currently_used)} prayer(s).",
@@ -1589,7 +1748,7 @@ def delete_audio():
                 "prayers_affected": currently_used
             })
         else:
-            print(f"Audio file deleted: {filename}")
+            _log('info', f"Audio file deleted: {filename}")
             return jsonify({
                 "success": True,
                 "message": f"File '{filename}' deleted successfully",
@@ -1597,7 +1756,7 @@ def delete_audio():
             })
 
     except Exception as e:
-        print(f"Error deleting audio file: {e}")
+        _log('error', f"Error deleting audio file: {e}")
         return jsonify({
             "success": False,
             "error": f"Delete failed: {str(e)}"
@@ -1612,21 +1771,61 @@ def api_health():
         open_files = process.num_fds()
         uptime_hours = (time.time() - START_TIME) / 3600
 
+        # Disk space info
+        disk_info = {}
+        try:
+            usage = shutil.disk_usage('/')
+            disk_info = {
+                "total_gb": round(usage.total / (1024 ** 3), 1),
+                "used_gb": round(usage.used / (1024 ** 3), 1),
+                "free_gb": round(usage.free / (1024 ** 3), 1),
+                "percent_used": round((usage.used / usage.total) * 100, 1) if usage.total > 0 else 0,
+            }
+        except Exception:
+            pass
+
+        # Audio storage info
+        audio_info = {}
+        try:
+            total_bytes = 0
+            file_count = 0
+            if os.path.exists(AUDIO_DIR):
+                for root, dirs, files in os.walk(AUDIO_DIR):
+                    for f in files:
+                        try:
+                            total_bytes += os.path.getsize(os.path.join(root, f))
+                            file_count += 1
+                        except OSError:
+                            pass
+            audio_info = {
+                "total_mb": round(total_bytes / (1024 * 1024), 1),
+                "file_count": file_count,
+                "max_total_mb": MAX_AUDIO_TOTAL_MB,
+            }
+        except Exception:
+            pass
+
         health_status = {
             "status": "healthy",
             "uptime_hours": round(uptime_hours, 2),
             "memory_mb": round(memory_mb, 1),
             "open_files": open_files,
             "cache_connections": len(CAST_CACHE),
+            "disk": disk_info,
+            "audio_storage": audio_info,
             "limits": {
                 "memory_mb": MAX_MEMORY_MB,
                 "open_files": MAX_OPEN_FILES,
-                "uptime_hours": MAX_UPTIME_HOURS
+                "uptime_hours": MAX_UPTIME_HOURS,
+                "audio_total_mb": MAX_AUDIO_TOTAL_MB,
+                "audio_file_mb": MAX_AUDIO_FILE_MB,
             },
             "checks": {
                 "memory": memory_mb < MAX_MEMORY_MB,
                 "open_files": open_files < MAX_OPEN_FILES,
-                "uptime": MAX_UPTIME_HOURS == 0 or uptime_hours < MAX_UPTIME_HOURS
+                "uptime": MAX_UPTIME_HOURS == 0 or uptime_hours < MAX_UPTIME_HOURS,
+                "disk": disk_info.get("percent_used", 0) < 90,
+                "audio_storage": audio_info.get("total_mb", 0) < MAX_AUDIO_TOTAL_MB,
             }
         }
 
@@ -1672,11 +1871,11 @@ def start_server():
     server_ip = get_server_ip()
 
     # Always use HTTP only mode - no HTTPS or custom domains
-    print("=" * 50)
-    print(f"🚀 Starting Athan System on port {PORT}")
-    print("=" * 50)
-    print(f"📱 Access: {server_ip}:{PORT}")
-    print("=" * 50)
+    _log('info', "=" * 50)
+    _log('info', f"Starting Athan System on port {PORT}")
+    _log('info', "=" * 50)
+    _log('info', f"Access: {server_ip}:{PORT}")
+    _log('info', "=" * 50)
 
     app.run(host='0.0.0.0', port=PORT, debug=False)
 

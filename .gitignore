@@ -1,0 +1,55 @@
+# Runtime artifacts (log dirs kept as empty compose mount points)
+logs/*
+logs_v12/*
+logs_v13/*
+!logs/.gitkeep
+!logs_v12/.gitkeep
+!logs_v13/.gitkeep
+*.log
+health.log*
+
+# User audio (uploaded/downloaded at runtime, not distributed)
+static/audio/*
+static_v12/audio/*
+static_v13/audio/*
+!static/audio/.gitkeep
+!static_v12/audio/.gitkeep
+!static_v13/audio/.gitkeep
+
+# Runtime state
+athans/
+*.tmp
+
+# Local environment overrides
+.env
+.env.*
+!.env.example
+
+# Certificates and keys (app generates its own at runtime)
+*.pem
+*.key
+*.crt
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Editor / OS / AI tooling
+.vscode/
+.idea/
+.claude/
+.cache/
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Development artifacts (root-level working screenshots only; docs/screenshots is published)
+/screenshots/
+*.bak
+dist/
+build/
