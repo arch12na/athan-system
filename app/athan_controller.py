@@ -409,6 +409,18 @@ def load_settings():
         with open(SETTINGS_FILE, 'r') as f:
             existing_settings = json.load(f)
 
+        # Convert old prayer key format (Fajr -> fajr) if needed.
+        # This must happen BEFORE the defaults merge below: otherwise the
+        # lowercase defaults (fajr, dhuhr, ...) are merged into the dict
+        # first and would overwrite the user's legacy values (e.g. a
+        # legacy {"Fajr": false} would silently come back enabled).
+        if isinstance(existing_settings.get('enabled_prayers'), dict):
+            old_prayers = existing_settings['enabled_prayers'].copy()
+            existing_settings['enabled_prayers'] = {}
+            for prayer, enabled in old_prayers.items():
+                prayer_key = prayer.lower()
+                existing_settings['enabled_prayers'][prayer_key] = enabled
+
         # Merge existing settings with defaults
         for key, value in defaults.items():
             if key not in existing_settings:
@@ -418,14 +430,6 @@ def load_settings():
                 for nested_key, nested_value in value.items():
                     if nested_key not in existing_settings[key]:
                         existing_settings[key][nested_key] = nested_value
-
-        # Convert old prayer key format (Fajr -> fajr) if needed
-        if 'enabled_prayers' in existing_settings:
-            old_prayers = existing_settings['enabled_prayers'].copy()
-            existing_settings['enabled_prayers'] = {}
-            for prayer, enabled in old_prayers.items():
-                prayer_key = prayer.lower()
-                existing_settings['enabled_prayers'][prayer_key] = enabled
 
         return existing_settings
 
