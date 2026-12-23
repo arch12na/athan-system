@@ -136,6 +136,248 @@ Comprehensive quality assurance audit identifying and fixing bugs, resource mana
 
 ---
 
+## [v1.3.0] - 2026-12-13
+
+### 🌅 Horizon Countdown Hero — New Feature
+
+A premium top-of-page hero section featuring a semicircular sky visualization with a moving sun (daytime) or moon (nighttime), live countdown to the next prayer, and a prayer timeline along the horizon arc.
+
+#### New Feature: Horizon Countdown Hero
+
+- **SVG semicircular arc** (800×320 viewBox) with dotted sky line and metallic horizon
+- **Daytime mode**: Metallic champagne-gold sun with 8 minimalist rays moves along the arc from sunrise (left) to sunset (right) based on normalized daylight progress
+- **Nighttime mode**: Platinum-silver crescent moon with 10 subtle stars moves along the arc based on overnight progress
+- **Automatic day/night transitions**: Smooth crossfade on state change (not every second) — prevents flicker
+- **Live countdown**: Shows next prayer name (uppercase label), HH:MM:SS countdown, and prayer time — updates every second
+- **Prayer timeline**: Mini dots and labels below the arc showing sunrise, Fajr, Dhuhr, Asr, Maghrib, Isha, sunset — gold highlight for upcoming prayer
+- **Overnight handling**: Correctly transitions through midnight (Isha → next Fajr)
+- **Responsive**: Scales proportionally on desktop, tablet, and mobile via SVG `viewBox`
+- **Accessibility**: Respects `prefers-reduced-motion`
+- **Performance**: SVG elements updated incrementally — no full DOM rebuild on countdown tick
+- **Day/night detection**: Uses calculated sunrise/sunset times and current local time from `/api/horizon-data`
+
+#### New API Endpoint
+
+- **`GET /api/horizon-data`**: Returns `is_daytime`, `sunrise`/`sunset` times, `next_prayer`, `next_prayer_label`, `next_prayer_time`, `countdown_seconds`, `countdown_hhmmss`, `day_progress`, `night_progress`, `prayer_timeline` (array of `{name, progress, time, is_prayer}`), and `timezone`
+
+#### Infrastructure
+
+- **Container**: `athan-system-v13` (replaces `athan-system-v12`)
+- **Settings**: `athan_settings_v13.json` (independent of V1.2)
+- **Audio**: `static_v13/audio/` (independent of V1.2)
+- **Logs**: `logs_v13/` (independent of V1.2)
+- **Port**: 62011 (unchanged)
+- **Networking**: Host networking (unchanged)
+
+#### Files Changed
+
+- `athan_controller.py` — Added `api_horizon_data()` endpoint (~100 lines)
+- `templates/index.html` — Added SVG hero section (~120 lines CSS), Horizon countdown JS (~200 lines), `initHorizonHero()` on page load
+- `docker-compose.yml` — Updated container name, settings file, log/audio paths to v13
+- `Dockerfile` — Updated comment header to v1.3
+- `CLAUDE.md` — Updated for V1.3, added Horizon hero documentation
+- `README.md` — Added Horizon feature description, updated references
+- `CHANGELOG.md` — Added v1.3.0 entry
+
+#### Preserved
+
+- All V1.2 UI/UX (Midnight Gold Liquid Glass design, metallic controls, ambient background)
+- All V1.2 backend (prayer calculations, Chromecast casting, volume enforcement, YouTube download, scheduling)
+- V1.2 source directory untouched
+- V1.1 source directory untouched
+
+---
+
+## [v1.3.1] - 2026-12-13
+
+### 🎨 Exact Horizon Visualization Refinement — Concept 2 Implementation
+
+Refined the Horizon Countdown hero to match the authoritative Concept 2 visual reference with exact SVG geometry, proportions, and design specifications.
+
+#### Visual Fixes
+
+- **Replaced SVG with reference specification**: Exact 360×280 viewBox with true semicircular arc (radius 145), matching the Concept 2 design — no longer a shallow floating strip
+- **Gold sun with 8 rays**: Metallic champagne-gold sun with 8 minimalist rays and warm halo gradient
+- **Platinum crescent moon**: Actual metallic crescent path (not a glowing dot) with platinum-silver gradient and 7 subtle stars
+- **Premium card framing**: Horizon visualization enclosed in a Liquid Glass card with rounded corners, subtle border, and depth matching other UI panels
+- **Correct sky gradients**: Warm gold daytime gradient and cool platinum nighttime gradient beneath the arc
+- **Dotted arc**: Visible dashed semicircle arc for sky reference
+- **Horizon line**: Fading metallic gradient line at the base of the arc
+
+#### Layout Fixes
+
+- **Connection status moved below horizon card**: Correct layout order — logo → heading → horizon card → connection status → prayer times
+- **Orphaned HTML removed**: Cleaned up leftover SVG/prayer timeline tags from previous iteration
+- **Reduced vertical whitespace**: Tighter spacing between top-section elements while maintaining comfortable breathing room
+
+#### Typography Fixes
+
+- **Countdown sizing**: Large thin 37px countdown with tabular numerals for stable digit rendering
+- **Label hierarchy**: "TIME UNTIL [PRAYER]" at 10px with letter-spacing, countdown at 37px, prayer time at 12px gold
+- **Nighttime next-prayer time color**: Uses `#C0C0C8` (platinum) instead of gold for nighttime mode
+
+#### Mobile Fixes
+
+- **Horizon card responsive padding**: `16px 12px 12px` at 480px breakpoint — prevents cramped appearance
+- **SVG scales proportionally**: `width: 100%` with `preserveAspectRatio="xMidYMid meet"` — no distortion
+- **Prayer timeline fixed positions**: Evenly-spaced dots at x: 26, 94, 162, 230, 298 — not time-proportional
+
+#### JavaScript Fixes
+
+- **Reference coordinate system**: `getCelestialPosition()` uses center (180, 180), radius 145 — matches SVG exactly
+- **Smooth day/night transitions**: Opacity-based crossfade on state change only (not every second) — prevents flicker
+- **Absolute timestamp countdown**: `formatPrayerCountdown()` compares absolute timestamps — no timer drift
+- **Incremental SVG updates**: Only transform and opacity attributes updated per tick — no DOM rebuild
+- **Horizon label overlap fix**: Sunset label at x=320, font-size 9 — prevents text clipping on narrow viewports
+
+#### CSS Fixes
+
+- **Card styling**: `border-radius: 24px`, gradient background, `backdrop-filter: blur(20px)`, inset highlight
+- **Sun/moon transitions**: `transition: opacity 1.5s ease-in-out` — smooth crossfade on day/night change
+- **Reduced-motion support**: All transitions disabled when `prefers-reduced-motion: reduce`
+- **Sky path transitions**: `transition: fill 1.5s ease-in-out` for smooth gradient crossfade
+
+#### Backend Fixes
+
+- **Timestamp fields**: `/api/horizon-data` now returns `sunrise_ts`, `sunset_ts`, `next_sunrise_ts`, `next_sunrise_display` for accurate celestial positioning
+- **Next prayer time formatting**: Uses direct f-string formatting for consistent time output
+
+#### Verification
+
+- Desktop (1440×900): Horizon card centered, semicircle geometry correct, countdown prominent, timeline legible
+- Large iPhone (430×932): Card proportionally sized, countdown readable, arc and timeline clear
+- Tablet (768×1024): Balanced spacing, card centered with proper margins
+- Mobile (390×844): No clipping, no cramped appearance, all elements visible
+- All API endpoints tested: prayer times, settings, available-casts, test-connection, horizon-data, audio-files — all passing
+- Container health: Up 34+ minutes, zero errors in logs
+- V1.2 source directory untouched
+
+## [v1.3.2] - 2026-12-13
+
+### Layout Refinements and Dual Calendar Date Card
+
+#### Horizon Label Overlap Fix
+
+- **Removed duplicate sunset label**: Eliminated hardcoded `<text>` element at x=320 that overlapped with the named `sunsetLabel` at x=325
+- **Unified label IDs**: All horizon labels now use unique IDs (`sunriseLabel`, `sunsetLabel`, `sunriseLabelNight`, `sunsetTimeNight`) — no duplicate or anonymous text elements
+- **CSS-driven label visibility**: Replaced unreliable per-element SVG `opacity` attributes with CSS class-based visibility (`.night` class on SVG container) — prevents ghosting and label overlap during day/night transitions
+- **Consistent label sizing**: Daytime and nighttime endpoint labels now use consistent font sizes (10px for labels, 10px for times)
+
+#### Card Dimension Standardization
+
+- **Horizon card uses shared design tokens**: Replaced custom card styling with CSS custom properties (`--glass-bg`, `--glass-blur`, `--glass-border`, `--radius-lg`) — now matches all other application cards exactly
+- **Uniform border radius**: All cards use `var(--radius-lg)` = 24px (mobile: 16px)
+- **Uniform glass treatment**: `backdrop-filter: blur(40px) saturate(160%)` with metallic borders — matches `.panel.glass`
+- **Removed max-width constraint**: Horizon card now spans full container width like other cards
+
+#### Vertical Spacing Reduction
+
+- **Horizon card bottom margin**: Reduced from `var(--space-lg)` (24px) to `var(--space-md)` (16px)
+- **Status bar margin**: Reduced from `var(--space-xl)` (32px) to `var(--space-md)` (16px)
+- **Date card margin**: `var(--space-sm)` (8px) — compact spacing between cards
+- **Dashboard grid gap**: `var(--space-md)` (16px) mobile, `var(--space-lg)` (24px) desktop
+
+#### Gregorian and Hijri Date Card
+
+- **New date card**: Positioned between horizon card and connection status, with minimalist calendar icon
+- **Gregorian date**: Full format — "Sunday, December 13, 2026" (weekday, month, day, year)
+- **Hijri date**: Umm al-Qura calendar via `hijridate` package — "Sunday, 4 Rajab 1448 AH" (weekday, day, month_name, year AH)
+- **Backend integration**: Calendar dates returned by `/api/horizon-data` using `Gregorian` class from `hijridate` package
+- **Midnight rollover**: Frontend checks for date change every 60 seconds — updates without page refresh
+- **Debounce**: Date card only updates when values actually change — prevents unnecessary DOM writes
+- **Timezone-aware**: Both dates calculated using application's configured timezone, not browser or server timezone
+- **Error handling**: Calendar conversion errors are silently handled — never interfere with prayer scheduling or casting
+
+#### Verification
+
+- Desktop (1440×900): Horizon card centered, labels non-overlapping, date card readable, prayer timeline clear
+- Tablet (768×1024): Balanced 2-column grid, horizon card proportionally sized
+- Mobile (390×844): No clipping, labels visible, date card compact but legible
+- Zero JavaScript errors across all viewports
+- All API endpoints passing: prayer times, available-casts, test-connection, horizon-data, audio-files
+- Container health: Up 11+ minutes, zero errors in logs
+- V1.2 source directory untouched
+
+---
+
+## [v1.3.3] - 2026-12-13
+
+### Responsive Layout and Card Consistency Fixes
+
+#### iPhone Card Alignment Fix
+
+- **Unified max-width**: All main cards (horizon, date, status, prayer panels, settings, audio, speakers) now use `max-width: 440px` — edges align perfectly on every screen size
+- **Mobile card alignment**: Horizon and date cards use `width: 100%` on mobile (no horizontal margin) — their edges align with the `.app-shell` padding, matching the prayer panel alignment exactly
+- **Removed margin inconsistency**: Replaced `margin: 0 var(--space-sm)` with `margin: 0 0` on mobile for horizon and date cards — they now inherit horizontal spacing from the shared shell padding
+- **Status bar centered**: Added `max-width: 440px` and `margin: 0 auto` to `.status-bar` — matches all other cards
+
+#### Date Card Centering Fix
+
+- **Removed `flex: 1` from `.date-text`**: The date text area no longer consumes remaining flex space, which was pushing it off-center relative to the card width
+- **Added `justify-content: center` to `.date-card`**: Both the icon and text are now centered as a group within the card
+- **Increased gap**: Icon-to-text gap changed from `var(--space-sm)` (8px) to `var(--space-md)` (16px) for comfortable breathing room
+- **Increased mobile padding**: Date card mobile padding changed from `var(--space-xs) var(--space-sm)` to `var(--space-md)` — more comfortable on small screens
+- **Icon no longer influences text centering**: The calendar icon sits to the left of the centered text group without affecting horizontal alignment
+
+#### Desktop Countdown Size Reduction
+
+- **Horizon card max-width**: Added `max-width: 440px` to `.horizon-card` — the card is now moderately sized on desktop instead of spanning the full 1200px shell width
+- **Visualization max-width**: Added `max-width: 400px` to `.horizon-visualization` — the SVG is now proportionate to the card content
+- **Desktop panels constrained**: Prayer, settings, audio, and speaker panels now use `max-width: 440px` and `margin: 0 auto` on desktop — all cards share the same width
+- **No SVG distortion**: The 360×280 viewBox and true semicircular geometry are preserved — the SVG scales naturally within its container
+
+#### Vertical Spacing Standardization
+
+- **Uniform card margins**: All main cards now use `margin: 0 auto var(--space-md)` (16px bottom) — horizon card, date card, status bar
+- **Dashboard grid gap**: `var(--space-md)` (16px) mobile, `var(--space-lg)` (24px) tablet and desktop
+- **Removed excessive spacing**: Date card margin reduced from `var(--space-sm)` (8px) to `var(--space-md)` (16px) — consistent with all other card gaps
+
+#### Responsive Verification
+
+- **320px small mobile**: Cards fit with shell padding, no horizontal scroll
+- **375px iPhone**: All card edges aligned, dates centered, countdown readable
+- **390px iPhone**: Full alignment verified, SVG scales proportionally
+- **430px large iPhone**: Balanced layout, comfortable padding
+- **768px tablet**: Panels centered within 2-column grid, constrained to 440px
+- **1024px small desktop**: All cards at 440px max-width, centered — uniform appearance
+- **1440px desktop**: Moderately sized countdown, no excessive whitespace
+- **1920px large desktop**: Cards remain centered and proportionate
+
+---
+
+## [v1.3.4] - 2026-12-13
+
+### Desktop Layout Architecture Fix — Unified Two-Column Grid
+
+The desktop layout had inconsistent card widths and misalignment caused by a 12-column grid with panels spanning different column counts.
+
+#### Root Cause
+
+- The dashboard grid switched to a 12-column layout (`repeat(12, 1fr)`) at 1024px+ with individual panels spanning 5 or 7 columns
+- Panel-specific `grid-column` overrides (`span 5`, `span 7`) fought with shared `max-width: 440px` constraints
+- Cards had independent width constraints instead of a unified container
+
+#### Changes
+
+- **Replaced 12-column grid with 2-column grid**: `grid-template-columns: repeat(2, 1fr)` — equal-width columns at all desktop breakpoints (768px+)
+- **Added unified layout container**: New `.layout-container` with `max-width: 960px`, `margin: 0 auto`, responsive `padding-inline` (8px mobile → 16px tablet+)
+- **Removed panel-specific CSS**: Eliminated all `.prayer-panel`, `.settings-panel`, `.audio-panel`, `.speaker-panel` grid overrides
+- **Reduced `.app-shell` max-width**: From 1200px to 960px — matches the dashboard grid, eliminates excessive whitespace
+- **Uniform card width**: All four dashboard panels share the container width — no independent constraints
+- **Consistent vertical spacing**: Grid gap of `var(--space-md)` (16px) on mobile, `var(--space-md)` (16px) on desktop
+
+#### Verification
+
+- **Desktop 1440px**: All four cards aligned in two columns — left columns aligned, right columns aligned
+- **Desktop 1920px**: Cards remain centered within 960px container, no excessive whitespace
+- **Desktop 1024px**: Two-column grid works, all cards proportionate
+- **Tablet 768px**: Two-column grid with balanced spacing
+- **Mobile 320px–430px**: Single-column stack, all cards consistently sized and aligned
+- **Zero JavaScript errors** across all viewports
+- **Visual reviewer**: Independent inspection passed — no clipping, overflow, or misalignment
+
+---
+
 ## [v2.0.0] - 2024-09-19
 
 ### 🎉 Major Version Release

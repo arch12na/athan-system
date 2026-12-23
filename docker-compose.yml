@@ -1,17 +1,17 @@
-# Docker Compose for Athan System v1.2
+# Docker Compose for Athan System v1.3
 # Host networking for mDNS/SSDP Chromecast discovery
 
 version: "3.8"
 
 services:
   athan:
-    container_name: athan-system-v12
+    container_name: athan-system-v13
     build: .
     restart: unless-stopped
     network_mode: host
     volumes:
-      - ./athan_settings_v12.json:/app/athan_settings.json
-      - ./logs_v12:/app/logs
-      - ./static_v12/audio:/app/static/audio
+      - ./athan_settings_v13.json:/app/athan_settings.json
+      - ./logs_v13:/app/logs
+      - ./static_v13/audio:/app/static/audio
     environment:
       - PORT=62011

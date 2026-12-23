@@ -1,4 +1,4 @@
-# 🕌 Athan System
+# 🕌 Athan System v1.3
 
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![Flask](https://img.shields.io/badge/flask-2.3+-green.svg)](https://flask.palletsprojects.com/)
@@ -10,6 +10,14 @@ A modern, self-contained Islamic prayer time calculator with Google Home/Chromec
 > ✨ **This project was created with the assistance of AI** to help developers and the Muslim community maintain their daily prayers with modern technology.
 
 ## 🌟 Features
+
+### 🌅 Horizon Countdown Hero (v1.3 new)
+- **Premium card-enclosed SVG visualization** (360×280 viewBox, true semicircular arc radius 145)
+- **Metallic gold sun with 8 rays** (daytime) and **platinum crescent moon with stars** (nighttime)
+- **Real-time countdown** to the next prayer with large thin HH:MM:SS display
+- **Automatic day/night transitions** — smooth opacity crossfade on state change only
+- **Prayer timeline** with evenly-spaced markers and gold highlight for upcoming prayer
+- **Responsive** — scales beautifully on desktop, tablet, and mobile
 
 ### 🎵 Audio Management
 - **Multiple Audio Files**: Upload and manage custom athan audio files
@@ -112,7 +120,7 @@ export ATHAN_CALC_METHOD=ISNA   # Default calculation method
 
 ### Settings File
 
-The application stores settings in `athan_settings.json`:
+The application stores settings in `athan_settings_v13.json`:
 
 ```json
 {
@@ -159,6 +167,7 @@ The application stores settings in `athan_settings.json`:
 | `POST` | `/api/play-athan` | Play athan manually |
 | `GET` | `/api/test-connection` | Test Chromecast connection |
 | `POST` | `/api/volume` | Set speaker volume |
+| `GET` | `/api/horizon-data` | Get Horizon Countdown data |
 
 ### Example API Usage
 
@@ -184,18 +193,18 @@ curl -X POST http://localhost:62011/api/play-athan \
 docker compose up -d --build
 ```
 
-**Note**: V1.2 uses `network_mode: host` for mDNS/SSDP Chromecast discovery. The app listens directly on port 62011 of the host.
+**Note**: V1.3 uses `network_mode: host` for mDNS/SSDP Chromecast discovery. The app listens directly on port 62011 of the host.
 
 ## 🔍 Troubleshooting
 
 ### Common Issues
 
 #### Google Home Not Found (Docker)
-- **Host networking required**: V1.2 uses `network_mode: host` for mDNS/SSDP multicast
+- **Host networking required**: V1.3 uses `network_mode: host` for mDNS/SSDP multicast
 - Ensure Google Home/Chromecast devices are on the same network as the host
 - Verify device name in Speaker Settings matches exactly (case-sensitive)
 - Click "Refresh Devices" to re-trigger discovery
-- Check application logs: `docker logs athan-system-v12` for discovery output
+- Check application logs: `docker logs athan-system-v13` for discovery output
 
 #### Audio Not Playing
 - Verify Google Home volume is not muted
@@ -264,7 +273,7 @@ python athan_controller.py
 - pychromecast 13.0+
 - pytz 2023.3+
 - APScheduler 3.10+
-- yt-dlp 2025.9+
+- yt-dlp 2026.12+
 - timezonefinder
 - werkzeug
 

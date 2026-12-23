@@ -101,6 +101,10 @@ except ImportError:
                 return {"title": "dummy"}
             def download(self, urls):
                 pass
+try:
+    from hijridate import Gregorian
+except ImportError:
+    Gregorian = None
 import re
 import ssl
 import subprocess
@@ -1078,6 +1082,165 @@ def handle_settings():
 def api_prayer_times():
     """Get current prayer times"""
     return jsonify(get_today_prayer_times())
+
+@app.route('/api/horizon-data')
+def api_horizon_data():
+    """Get data for the Horizon Countdown hero section"""
+    tz = pytz.timezone(settings['timezone'])
+    now = datetime.now(tz)
+    date_tuple = (now.year, now.month, now.day)
+
+    offset = now.utcoffset().total_seconds() / 3600 if now.utcoffset() else 0
+
+    times = calculator.calculate_prayer_times(
+        date_tuple,
+        settings['location']['latitude'],
+        settings['location']['longitude'],
+        offset
+    )
+
+    # Convert decimal times to datetime objects for comparison
+    def decimal_to_dt(decimal_time):
+        h = int(decimal_time)
+        m = int((decimal_time - h) * 60)
+        return datetime(now.year, now.month, now.day, h, m)
+
+    prayer_order = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']
+    prayer_labels = {'fajr': 'FAJR', 'dhuhr': 'DHUHR', 'asr': 'ASR', 'maghrib': 'MAGHRIB', 'isha': 'ISHA'}
+    prayer_icons = {'fajr': '🌙', 'dhuhr': '☀️', 'asr': '🌤️', 'maghrib': '🌅', 'isha': '🌙'}
+
+    prayer_times_dt = {}
+    for p in prayer_order:
+        if p in times:
+            prayer_times_dt[p] = decimal_to_dt(times[p])
+
+    # Sunrise and sunset
+    sunrise_dt = decimal_to_dt(times.get('sunrise', 6))
+    sunset_dt = decimal_to_dt(times.get('sunset', 18))
+
+    # Determine day/night state
+    now_dt = now.replace(tzinfo=None)
+    is_daytime = sunrise_dt <= now_dt <= sunset_dt
+
+    # Find next prayer
+    next_prayer = None
+    next_prayer_time = None
+    for p in prayer_order:
+        if p in prayer_times_dt:
+            if prayer_times_dt[p] > now_dt:
+                next_prayer = p
+                next_prayer_time = prayer_times_dt[p]
+                break
+
+    # If no next prayer today, next is Fajr tomorrow
+    if next_prayer is None:
+        next_prayer = 'fajr'
+        fajr_tomorrow = prayer_times_dt.get('fajr')
+        if fajr_tomorrow:
+            next_prayer_time = fajr_tomorrow + timedelta(days=1)
+        else:
+            next_prayer_time = now_dt + timedelta(hours=1)
+
+    # Countdown
+    countdown_seconds = int((next_prayer_time - now_dt).total_seconds())
+    if countdown_seconds < 0:
+        countdown_seconds = 0
+
+    # Daylight progression (0-1)
+    now_decimal = now.hour + now.minute / 60 + now.second / 3600
+    sunrise_decimal = times.get('sunrise', 6)
+    sunset_decimal = times.get('sunset', 18)
+    day_duration = sunset_decimal - sunrise_decimal
+
+    if is_daytime and day_duration > 0:
+        day_progress = (now_decimal - sunrise_decimal) / day_duration
+        day_progress = max(0, min(1, day_progress))
+    else:
+        day_progress = 0
+
+    # Night progression (0-1): sunset → next sunrise
+    if not is_daytime:
+        night_duration = sunrise_decimal + 24 - sunset_decimal if sunrise_decimal < sunset_decimal else 0
+        if night_duration > 0:
+            # When before sunrise, treat now as "next day" for progress
+            adjusted_now = now_decimal + 24 if now_decimal < sunrise_decimal else now_decimal
+            night_progress = (adjusted_now - sunset_decimal) / night_duration
+            night_progress = max(0, min(1, night_progress))
+        else:
+            night_progress = 0
+    else:
+        night_progress = 0
+
+    # Prayer timeline positions (0-1 along the arc)
+    prayer_timeline = []
+    all_key_prayers = []
+    if 'sunrise' in times:
+        all_key_prayers.append(('sunrise', times['sunrise']))
+    for p in prayer_order:
+        if p in times:
+            all_key_prayers.append((p, times[p]))
+    if 'sunset' in times:
+        all_key_prayers.append(('sunset', times['sunset']))
+
+    min_time = min(t for _, t in all_key_prayers)
+    max_time = max(t for _, t in all_key_prayers)
+    time_range = max_time - min_time if max_time != min_time else 1
+
+    for name, decimal_t in all_key_prayers:
+        progress = (decimal_t - min_time) / time_range
+        prayer_timeline.append({
+            'name': name,
+            'progress': round(progress, 4),
+            'time': calculator.format_time(decimal_t),
+            'is_prayer': name in prayer_order
+        })
+
+    # Convert sunrise/sunset to JavaScript timestamps for celestial positioning
+    sunrise_ts = int(sunrise_dt.replace(tzinfo=pytz.timezone(settings['timezone'])).timestamp() * 1000)
+    sunset_ts = int(sunset_dt.replace(tzinfo=pytz.timezone(settings['timezone'])).timestamp() * 1000)
+
+    # Next sunrise for nighttime moon positioning
+    next_sunrise_dt = decimal_to_dt(times.get('sunrise', 6))
+    if next_sunrise_dt <= now_dt:
+        next_sunrise_dt += timedelta(days=1)
+    next_sunrise_ts = int(next_sunrise_dt.replace(tzinfo=pytz.timezone(settings['timezone'])).timestamp() * 1000)
+    next_sunrise_formatted = f"{next_sunrise_dt.hour:02d}:{next_sunrise_dt.minute:02d}"
+    tomorrow_label = " · Tomorrow" if next_sunrise_dt.day != now_dt.day else ""
+
+    # Calendar dates (Gregorian + Hijri)
+    gregorian_date = ""
+    hijri_date = ""
+    try:
+        tz = pytz.timezone(settings['timezone'])
+        today = datetime.now(tz).date()
+        weekday = today.strftime("%A")
+        gregorian_date = f"{weekday}, {today.strftime('%B')} {today.day}, {today.year}"
+        if Gregorian is not None:
+            hijri = Gregorian(today.year, today.month, today.day).to_hijri()
+            hijri_month = hijri.month_name('en')
+            hijri_date = f"{weekday}, {hijri.day} {hijri_month} {hijri.year} AH"
+    except Exception:
+        pass
+
+    return jsonify({
+        'is_daytime': is_daytime,
+        'sunrise': calculator.format_time(times.get('sunrise', 6)),
+        'sunset': calculator.format_time(times.get('sunset', 18)),
+        'sunrise_ts': sunrise_ts,
+        'sunset_ts': sunset_ts,
+        'next_sunrise_ts': next_sunrise_ts,
+        'next_sunrise_display': next_sunrise_formatted + tomorrow_label,
+        'next_prayer': next_prayer,
+        'next_prayer_label': prayer_labels.get(next_prayer, 'NEXT PRAYER'),
+        'next_prayer_time': f"{next_prayer_time.hour:02d}:{next_prayer_time.minute:02d}" if next_prayer_time else '',
+        'countdown_seconds': countdown_seconds,
+        'countdown_hhmmss': f"{countdown_seconds // 3600:02d}:{(countdown_seconds % 3600) // 60:02d}:{countdown_seconds % 60:02d}",
+        'day_progress': round(day_progress, 4) if is_daytime else 0,
+        'night_progress': round(night_progress, 4) if not is_daytime else 0,
+        'timezone': settings['timezone'],
+        'gregorian_date': gregorian_date,
+        'hijri_date': hijri_date
+    })
 
 @app.route('/api/play-athan', methods=['POST'])
 def api_play_athan():

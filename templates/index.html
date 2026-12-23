@@ -148,7 +148,7 @@
 
         /* ===== LAYOUT ===== */
         .app-shell {
-            max-width: 1200px;
+            max-width: 960px;
             margin: 0 auto;
             padding: var(--space-lg) var(--space-md);
             min-height: 100dvh;
@@ -209,13 +209,15 @@
 
         /* ===== STATUS BAR ===== */
         .status-bar {
+            width: 100%;
+            max-width: 440px;
+            margin: 0 auto var(--space-md) auto;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: var(--space-md);
             padding: var(--space-md) var(--space-lg);
             border-radius: var(--radius-lg);
-            margin-bottom: var(--space-xl);
             font-size: 0.875rem;
         }
 
@@ -247,6 +249,20 @@
             50% { opacity: 0.5; }
         }
 
+        /* ===== LAYOUT CONTAINER ===== */
+        .layout-container {
+            width: 100%;
+            max-width: 960px;
+            margin: 0 auto;
+            padding-inline: 8px;
+        }
+
+        @media (min-width: 768px) {
+            .layout-container {
+                padding-inline: 16px;
+            }
+        }
+
         /* ===== GRID LAYOUT ===== */
         .dashboard-grid {
             display: grid;
@@ -257,23 +273,13 @@
         @media (min-width: 768px) {
             .dashboard-grid {
                 grid-template-columns: repeat(2, 1fr);
-                gap: var(--space-lg);
+                gap: var(--space-md);
             }
-        }
-
-        @media (min-width: 1024px) {
-            .dashboard-grid {
-                grid-template-columns: repeat(12, 1fr);
-                gap: var(--space-lg);
-            }
-            .prayer-panel { grid-column: span 5; }
-            .settings-panel { grid-column: span 7; }
-            .audio-panel { grid-column: span 7; }
-            .speaker-panel { grid-column: span 5; }
         }
 
         /* ===== PANELS ===== */
         .panel {
+            width: 100%;
             border-radius: var(--radius-lg);
             padding: var(--space-lg);
             transition: background var(--transition-base);
@@ -932,6 +938,227 @@
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: rgba(192, 192, 200, 0.15); border-radius: 3px; }
         ::-webkit-scrollbar-thumb:hover { background: rgba(192, 192, 200, 0.25); }
+
+        /* ===== HORIZON HERO CARD ===== */
+        .horizon-card {
+            width: 100%;
+            max-width: 440px;
+            box-sizing: border-box;
+            margin: 0 auto var(--space-md) auto;
+            border-radius: var(--radius-lg);
+            padding: var(--space-lg);
+            background: var(--glass-bg);
+            backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+            -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+            border: 0.5px solid var(--glass-border);
+            box-shadow:
+                0 0 0 0.5px rgba(0, 0, 0, 0.3),
+                inset 0 0.5px 0 rgba(192, 192, 200, 0.06),
+                inset 0.5px 0 0 rgba(192, 192, 200, 0.03),
+                0 8px 32px rgba(0, 0, 0, 0.5),
+                0 2px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        .horizon-visualization {
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
+        .horizon-visualization svg {
+            display: block;
+            width: 100%;
+            height: auto;
+            overflow: visible;
+        }
+
+        @media (max-width: 480px) {
+            .horizon-card {
+                margin: 0 0 var(--space-sm) 0;
+                padding: var(--space-md);
+                border-radius: var(--radius-md);
+            }
+
+            .horizon-visualization {
+                max-width: 100%;
+            }
+        }
+
+        /* Date card */
+        .date-card {
+            width: 100%;
+            max-width: 440px;
+            box-sizing: border-box;
+            margin: 0 auto var(--space-md) auto;
+            border-radius: var(--radius-lg);
+            padding: var(--space-md) var(--space-lg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--space-md);
+            background: var(--glass-bg);
+            backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+            -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+            border: 0.5px solid var(--glass-border);
+            box-shadow:
+                0 0 0 0.5px rgba(0, 0, 0, 0.3),
+                inset 0 0.5px 0 rgba(192, 192, 200, 0.06),
+                inset 0.5px 0 0 rgba(192, 192, 200, 0.03),
+                0 8px 32px rgba(0, 0, 0, 0.5),
+                0 2px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        .date-icon {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0.6;
+        }
+
+        .date-text {
+            text-align: center;
+        }
+
+        .gregorian-date {
+            font-size: 0.8125rem;
+            font-weight: 400;
+            color: var(--text-primary);
+            letter-spacing: 0.01em;
+        }
+
+        .hijri-date {
+            font-size: 0.75rem;
+            font-weight: 400;
+            color: var(--gold);
+            margin-top: 2px;
+            letter-spacing: 0.01em;
+        }
+
+        @media (max-width: 480px) {
+            .date-card {
+                margin: 0 0 var(--space-sm) 0;
+                padding: var(--space-md);
+                border-radius: var(--radius-md);
+                gap: var(--space-sm);
+            }
+
+            .gregorian-date {
+                font-size: 0.8125rem;
+            }
+
+            .hijri-date {
+                font-size: 0.75rem;
+            }
+        }
+
+        /* Smooth sun/moon transitions */
+        #sun, #moon {
+            transition: opacity 1.5s ease-in-out;
+        }
+
+        #starsGroup {
+            transition: opacity 1.5s ease-in-out;
+        }
+
+        #skyPath, #skyPathNight {
+            transition: fill 1.5s ease-in-out;
+        }
+
+        #arcPath, #arcPathNight {
+            transition: stroke 1.5s ease-in-out;
+        }
+
+        #horizLine, #horizLineNight {
+            transition: stroke 1.5s ease-in-out;
+        }
+
+        #endpointLeft, #endpointRight,
+        #endpointLeftNight, #endpointRightNight {
+            transition: fill 1.5s ease-in-out;
+        }
+
+        #sunriseLabel, #sunriseTime,
+        #sunsetLabel, #sunsetTime,
+        #sunriseLabelNight, #sunriseTimeNight,
+        #sunsetLabelNight, #sunsetTimeNight {
+            transition: opacity 1.5s ease-in-out;
+        }
+
+        /* Label visibility: CSS opacity overrides SVG opacity attribute */
+        #horizonSvg.night #sunriseLabel,
+        #horizonSvg.night #sunriseTime,
+        #horizonSvg.night #sunsetLabel,
+        #horizonSvg.night #sunsetTime {
+            opacity: 0 !important;
+        }
+
+        #horizonSvg.night #sunsetLabelNight,
+        #horizonSvg.night #sunsetTimeNight,
+        #horizonSvg.night #sunriseLabelNight,
+        #horizonSvg.night #sunriseTimeNight {
+            opacity: 1 !important;
+        }
+
+        #horizonSvg:not(.night) #sunsetLabelNight,
+        #horizonSvg:not(.night) #sunsetTimeNight,
+        #horizonSvg:not(.night) #sunriseLabelNight,
+        #horizonSvg:not(.night) #sunriseTimeNight {
+            opacity: 0 !important;
+        }
+
+        #horizonSvg:not(.night) #sunriseLabel,
+        #horizonSvg:not(.night) #sunriseTime,
+        #horizonSvg:not(.night) #sunsetLabel,
+        #horizonSvg:not(.night) #sunsetTime {
+            opacity: 1 !important;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #sun, #moon, #starsGroup,
+            #skyPath, #skyPathNight,
+            #arcPath, #arcPathNight,
+            #horizLine, #horizLineNight,
+            #endpointLeft, #endpointRight,
+            #endpointLeftNight, #endpointRightNight {
+                transition: none;
+            }
+        }
+
+        /* Prayer timeline dots and labels */
+        .timeline-dot {
+            transition: r 0.3s ease, opacity 0.3s ease;
+        }
+
+        .timeline-dot.active {
+            filter: drop-shadow(0 0 4px rgba(212, 175, 55, 0.6));
+        }
+
+        .timeline-label {
+            fill: rgba(192, 192, 200, 0.5);
+            font-size: 10px;
+            font-weight: 400;
+            font-family: system-ui, sans-serif;
+            transition: fill 0.5s ease;
+        }
+
+        .timeline-label.active {
+            fill: #D4AF37;
+            font-weight: 600;
+        }
+
+        .timeline-time {
+            fill: rgba(192, 192, 200, 0.35);
+            font-size: 9px;
+            font-weight: 400;
+            font-family: system-ui, sans-serif;
+            text-anchor: middle;
+            transition: fill 0.5s ease;
+        }
+
+        .timeline-time.active {
+            fill: rgba(212, 175, 55, 0.6);
+        }
     </style>
 </head>
 <body>
@@ -968,6 +1195,183 @@
             <p class="subtitle">Prayer time calculator with speaker integration</p>
         </header>
 
+        <!-- Horizon Countdown Hero Card -->
+        <section class="horizon-card">
+            <div class="horizon-visualization">
+                <svg id="horizonSvg"
+                     viewBox="0 0 360 280"
+                     width="100%"
+                     preserveAspectRatio="xMidYMid meet"
+                     font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif">
+                    <defs>
+                        <!-- Daytime sky -->
+                        <linearGradient id="skyDay" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#080808"/>
+                            <stop offset="100%" stop-color="#302719"/>
+                        </linearGradient>
+                        <!-- Nighttime sky -->
+                        <linearGradient id="skyNight" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#080808"/>
+                            <stop offset="100%" stop-color="#20232D"/>
+                        </linearGradient>
+                        <!-- Sun halo -->
+                        <radialGradient id="sunHalo" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#F4D484" stop-opacity="0.5"/>
+                            <stop offset="100%" stop-color="#D4AF37" stop-opacity="0"/>
+                        </radialGradient>
+                        <!-- Sun metal -->
+                        <linearGradient id="sunMetal" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#FFF0B8"/>
+                            <stop offset="100%" stop-color="#B89029"/>
+                        </linearGradient>
+                        <!-- Moon halo -->
+                        <radialGradient id="moonHalo" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#C0C0C8" stop-opacity="0.25"/>
+                            <stop offset="100%" stop-color="#C0C0C8" stop-opacity="0"/>
+                        </radialGradient>
+                        <!-- Moon metal -->
+                        <linearGradient id="moonMetal" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#FFFFFF"/>
+                            <stop offset="50%" stop-color="#D0D0D8"/>
+                            <stop offset="100%" stop-color="#777780"/>
+                        </linearGradient>
+                        <!-- Day horizon fade -->
+                        <linearGradient id="horizonDay" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#D4AF37" stop-opacity="0"/>
+                            <stop offset="50%" stop-color="#D4AF37" stop-opacity="0.8"/>
+                            <stop offset="100%" stop-color="#D4AF37" stop-opacity="0"/>
+                        </linearGradient>
+                    </defs>
+
+                    <!-- Daytime sky fill -->
+                    <path id="skyDayPath" d="M35 180 A145 145 0 0 1 325 180 Z" fill="url(#skyDay)"/>
+                    <!-- Nighttime sky fill -->
+                    <path id="skyNightPath" d="M35 180 A145 145 0 0 1 325 180 Z" fill="url(#skyNight)" opacity="0"/>
+
+                    <!-- Daytime arc -->
+                    <path id="arcDay" d="M35 180 A145 145 0 0 1 325 180"
+                          fill="none" stroke="#71613C" stroke-width="1.5" stroke-dasharray="3 5"/>
+                    <!-- Nighttime arc -->
+                    <path id="arcNight" d="M35 180 A145 145 0 0 1 325 180"
+                          fill="none" stroke="#656773" stroke-width="1.5" stroke-dasharray="3 5" opacity="0"/>
+
+                    <!-- Daytime horizon line -->
+                    <line id="horizDay" x1="10" y1="180" x2="350" y2="180"
+                          stroke="url(#horizonDay)" stroke-width="1.5"/>
+                    <!-- Nighttime horizon line -->
+                    <line id="horizNight" x1="10" y1="180" x2="350" y2="180"
+                          stroke="#555963" stroke-width="1.5" opacity="0"/>
+
+                    <!-- Daytime endpoints -->
+                    <circle id="epDayL" cx="35" cy="180" r="3" fill="#A69060"/>
+                    <circle id="epDayR" cx="325" cy="180" r="3" fill="#A69060"/>
+                    <!-- Nighttime endpoints -->
+                    <circle id="epNightL" cx="35" cy="180" r="3" fill="#99999F" opacity="0"/>
+                    <circle id="epNightR" cx="325" cy="180" r="3" fill="#99999F" opacity="0"/>
+
+                    <!-- Stars (night only) -->
+                    <g id="starsGroup" fill="#C0C0C8" opacity="0">
+                        <circle cx="78" cy="91" r="1"/>
+                        <circle cx="121" cy="61" r="1"/>
+                        <circle cx="163" cy="53" r="1"/>
+                        <circle cx="239" cy="78" r="1"/>
+                        <circle cx="284" cy="103" r="1"/>
+                        <circle cx="97" cy="130" r="1"/>
+                        <circle cx="273" cy="120" r="1"/>
+                    </g>
+
+                    <!-- Sun (daytime) -->
+                    <g id="sun" opacity="0">
+                        <circle r="34" fill="url(#sunHalo)"/>
+                        <circle r="10" fill="url(#sunMetal)"/>
+                        <g stroke="#E8CC82" stroke-width="1.5" stroke-linecap="round">
+                            <line x1="0" y1="-13" x2="0" y2="-18"/>
+                            <line x1="0" y1="13" x2="0" y2="18"/>
+                            <line x1="-13" y1="0" x2="-18" y2="0"/>
+                            <line x1="13" y1="0" x2="18" y2="0"/>
+                            <line x1="9.19" y1="9.19" x2="12.73" y2="12.73"/>
+                            <line x1="-9.19" y1="-9.19" x2="-12.73" y2="-12.73"/>
+                            <line x1="9.19" y1="-9.19" x2="12.73" y2="-12.73"/>
+                            <line x1="-9.19" y1="9.19" x2="-12.73" y2="12.73"/>
+                        </g>
+                    </g>
+
+                    <!-- Moon (nighttime) -->
+                    <g id="moon" opacity="0">
+                        <circle r="32" fill="url(#moonHalo)"/>
+                        <g transform="translate(-18 -18) scale(.36)">
+                            <path d="M49 15 C14 16 5 59 31 78 C54 95 84 78 84 53 C62 71 29 44 49 15 Z"
+                                  fill="url(#moonMetal)"/>
+                        </g>
+                    </g>
+
+                    <!-- Daytime countdown -->
+                    <g id="countdownDay">
+                        <text id="countdownLabel" x="180" y="94" fill="#99999F" font-size="10" letter-spacing="3" text-anchor="middle"></text>
+                        <text id="countdownTime" x="180" y="136" fill="#F5F5F7" font-size="37" font-weight="300" text-anchor="middle" style="font-variant-numeric: tabular-nums;"></text>
+                        <text id="countdownSub" x="180" y="158" fill="#D4AF37" font-size="12" text-anchor="middle"></text>
+                    </g>
+
+                    <!-- Nighttime countdown -->
+                    <g id="countdownNight" opacity="0">
+                        <text id="countdownLabelNight" x="180" y="94" fill="#99999F" font-size="10" letter-spacing="3" text-anchor="middle"></text>
+                        <text id="countdownTimeNight" x="180" y="136" fill="#F5F5F7" font-size="37" font-weight="300" text-anchor="middle" style="font-variant-numeric: tabular-nums;"></text>
+                        <text id="countdownSubNight" x="180" y="158" fill="#C0C0C8" font-size="12" text-anchor="middle"></text>
+                    </g>
+
+                    <!-- Daytime horizon labels -->
+                    <text id="sunriseLabel" x="35" y="202" fill="#C0C0C8" font-size="11">Sunrise</text>
+                    <text id="sunriseTime" x="35" y="218" fill="#88888F" font-size="11"></text>
+                    <text id="sunsetLabel" x="325" y="202" fill="#C0C0C8" font-size="10" text-anchor="end">Sunset</text>
+                    <text id="sunsetTime" x="325" y="218" fill="#88888F" font-size="10" text-anchor="end"></text>
+
+                    <!-- Nighttime horizon labels -->
+                    <text id="sunsetLabelNight" x="35" y="202" fill="#C0C0C8" font-size="11">Sunset</text>
+                    <text id="sunsetTimeNight" x="35" y="218" fill="#88888F" font-size="11"></text>
+                    <text id="sunriseLabelNight" x="325" y="202" fill="#C0C0C8" font-size="11" text-anchor="end">Sunrise</text>
+                    <text id="sunriseTimeNight" x="325" y="218" fill="#88888F" font-size="11" text-anchor="end"></text>
+
+                    <!-- Prayer timeline line -->
+                    <line id="timelineLine" x1="26" y1="244" x2="334" y2="244" stroke="#333333" stroke-width="1"/>
+
+                    <!-- Prayer timeline markers (fixed evenly-spaced) -->
+                    <g id="timelineGroup">
+                        <!-- Fajr -->
+                        <circle id="tlDot0" cx="26" cy="244" r="2.5" fill="#666666"/>
+                        <text id="tlLabel0" x="26" y="262" font-size="10" text-anchor="middle" fill="#88888F">Fajr</text>
+                        <!-- Dhuhr -->
+                        <circle id="tlDot1" cx="94" cy="244" r="2.5" fill="#666666"/>
+                        <text id="tlLabel1" x="94" y="262" font-size="10" text-anchor="middle" fill="#88888F">Dhuhr</text>
+                        <!-- Asr -->
+                        <circle id="tlDot2" cx="162" cy="244" r="2.5" fill="#666666"/>
+                        <text id="tlLabel2" x="162" y="262" font-size="10" text-anchor="middle" fill="#88888F">Asr</text>
+                        <!-- Maghrib -->
+                        <circle id="tlDot3" cx="230" cy="244" r="2.5" fill="#666666"/>
+                        <text id="tlLabel3" x="230" y="262" font-size="10" text-anchor="middle" fill="#88888F">Maghrib</text>
+                        <!-- Isha -->
+                        <circle id="tlDot4" cx="298" cy="244" r="2.5" fill="#666666"/>
+                        <text id="tlLabel4" x="298" y="262" font-size="10" text-anchor="middle" fill="#88888F">Isha</text>
+                    </g>
+                </svg>
+            </div>
+        </section>
+
+        <!-- Gregorian & Hijri Date Card -->
+        <section class="date-card glass" id="dateCard">
+            <div class="date-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C0C0C8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                    <line x1="16" y1="2" x2="16" y2="6"/>
+                    <line x1="8" y1="2" x2="8" y2="6"/>
+                    <line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+            </div>
+            <div class="date-text">
+                <div class="gregorian-date" id="gregorianDate">Loading...</div>
+                <div class="hijri-date" id="hijriDate">Loading...</div>
+            </div>
+        </section>
+
         <!-- Status Bar -->
         <div class="status-bar glass" id="statusBar">
             <span class="status-dot checking" id="statusDot"></span>
@@ -975,6 +1379,7 @@
         </div>
 
         <!-- Dashboard Grid -->
+        <div class="layout-container">
         <div class="dashboard-grid">
 
             <!-- Prayer Times Panel -->
@@ -1114,6 +1519,7 @@
                 </div>
             </div>
         </div>
+        </div>
     </div>
 
     <!-- Notification -->
@@ -1136,6 +1542,7 @@
             loadAudioFiles();
             loadVolumeSetting();
             prefillFormFields();
+            initHorizonHero();
         });
 
         function populateTimezones() {
@@ -1658,6 +2065,247 @@
                 btn.disabled = false;
             });
         }
+
+        // ===== HORIZON COUNTDOWN HERO =====
+        let horizonData = null;
+        let lastHorizonState = '';
+        let horizonTransitioning = false;
+        let lastNextPrayer = null;
+        let lastDateKey = '';
+
+        // Coordinate system: center (180, 180), radius 145
+        // progress 0 = left horizon (35, 180), 0.5 = top (180, 35), 1 = right horizon (325, 180)
+        function getCelestialPosition(now, periodStart, periodEnd) {
+            const duration = periodEnd - periodStart;
+            if (!Number.isFinite(duration) || duration <= 0) return null;
+            const progress = Math.max(0, Math.min(1, (now - periodStart) / duration));
+            const centerX = 180;
+            const centerY = 180;
+            const radius = 145;
+            const angle = Math.PI * (1 - progress);
+            return {
+                x: centerX + radius * Math.cos(angle),
+                y: centerY - radius * Math.sin(angle)
+            };
+        }
+
+        function initHorizonHero() {
+            loadHorizonData();
+            setInterval(updateHorizonCountdown, 1000);
+        }
+
+        function loadHorizonData() {
+            fetch('/api/horizon-data')
+                .then(r => r.json())
+                .then(data => {
+                    horizonData = data;
+                    renderHorizon(true);
+                    lastHorizonState = data.is_daytime ? 'day' : 'night';
+                    lastNextPrayer = data.next_prayer;
+                    if (data.gregorian_date && data.hijri_date) {
+                        updateDateCard(data.gregorian_date, data.hijri_date);
+                        lastDateKey = new Date().toISOString().slice(0, 10);
+                    }
+                })
+                .catch(() => {
+                    // Silently fail — hero degrades gracefully
+                });
+        }
+
+        function renderHorizon(initialLoad) {
+            if (!horizonData) return;
+            const isDay = horizonData.is_daytime;
+
+            // Sky gradient
+            document.getElementById('skyDayPath').setAttribute('opacity', isDay ? '1' : '0.3');
+            document.getElementById('skyNightPath').setAttribute('opacity', isDay ? '0' : '1');
+
+            // Arc color
+            document.getElementById('arcDay').setAttribute('opacity', isDay ? '1' : '0.3');
+            document.getElementById('arcNight').setAttribute('opacity', isDay ? '0' : '1');
+
+            // Horizon line
+            document.getElementById('horizDay').setAttribute('opacity', isDay ? '1' : '0.3');
+            document.getElementById('horizNight').setAttribute('opacity', isDay ? '0' : '1');
+
+            // Endpoints
+            document.getElementById('epDayL').setAttribute('opacity', isDay ? '1' : '0.3');
+            document.getElementById('epDayR').setAttribute('opacity', isDay ? '1' : '0.3');
+            document.getElementById('epNightL').setAttribute('opacity', isDay ? '0' : '1');
+            document.getElementById('epNightR').setAttribute('opacity', isDay ? '0' : '1');
+
+            // Stars
+            document.getElementById('starsGroup').setAttribute('opacity', isDay ? '0' : '0.65');
+
+            // Horizon label times
+            if (isDay) {
+                document.getElementById('sunriseTime').textContent = horizonData.sunrise;
+                document.getElementById('sunsetTime').textContent = horizonData.sunset;
+            } else {
+                document.getElementById('sunsetTimeNight').textContent = horizonData.sunset;
+                document.getElementById('sunriseTimeNight').textContent = horizonData.next_sunrise_display;
+            }
+
+            // Toggle night mode on SVG (controls label visibility via CSS)
+            const svg = document.getElementById('horizonSvg');
+            if (isDay) {
+                svg.classList.remove('night');
+            } else {
+                svg.classList.add('night');
+            }
+
+            if (isDay) {
+                // Sun position along arc
+                const sun = document.getElementById('sun');
+                const pos = getCelestialPosition(Date.now(), horizonData.sunrise_ts, horizonData.sunset_ts);
+                if (pos) {
+                    sun.setAttribute('transform', `translate(${pos.x} ${pos.y})`);
+                }
+                sun.setAttribute('opacity', '1');
+                document.getElementById('moon').setAttribute('opacity', '0');
+
+                // Show daytime countdown
+                document.getElementById('countdownDay').setAttribute('opacity', '1');
+                document.getElementById('countdownNight').setAttribute('opacity', '0');
+            } else {
+                // Moon position along arc
+                const moon = document.getElementById('moon');
+                const pos = getCelestialPosition(Date.now(), horizonData.sunset_ts, horizonData.next_sunrise_ts);
+                if (pos) {
+                    moon.setAttribute('transform', `translate(${pos.x} ${pos.y})`);
+                }
+                moon.setAttribute('opacity', '1');
+                document.getElementById('sun').setAttribute('opacity', '0');
+
+                // Show nighttime countdown
+                document.getElementById('countdownDay').setAttribute('opacity', '0');
+                document.getElementById('countdownNight').setAttribute('opacity', '1');
+            }
+
+            // Prayer timeline (only on initial load or when next prayer changes)
+            if (initialLoad || lastNextPrayer !== horizonData.next_prayer) {
+                renderPrayerTimeline();
+                lastNextPrayer = horizonData.next_prayer;
+            }
+
+            // Update countdown display
+            updateCountdownDisplay();
+        }
+
+        function renderPrayerTimeline() {
+            if (!horizonData) return;
+            const next = horizonData.next_prayer;
+            const prayerNames = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+            const displayNames = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+            const positions = [26, 94, 162, 230, 298];
+
+            prayerNames.forEach((name, i) => {
+                const dot = document.getElementById('tlDot' + i);
+                const label = document.getElementById('tlLabel' + i);
+                const isActive = name === next;
+                dot.setAttribute('r', isActive ? '4' : '2.5');
+                dot.setAttribute('fill', isActive ? '#F2D785' : '#666666');
+                if (isActive) {
+                    dot.setAttribute('filter', 'drop-shadow(0 0 4px rgba(212,175,55,0.6))');
+                } else {
+                    dot.removeAttribute('filter');
+                }
+                label.setAttribute('fill', isActive ? '#F2D785' : '#88888F');
+                if (isActive) {
+                    label.setAttribute('font-weight', '600');
+                } else {
+                    label.removeAttribute('font-weight');
+                }
+            });
+        }
+
+        function formatPrayerCountdown(targetTs, currentTs) {
+            if (!Number.isFinite(targetTs) || !Number.isFinite(currentTs)) return '--:--:--';
+            const remaining = Math.max(0, Math.ceil((targetTs - currentTs) / 1000));
+            const h = Math.floor(remaining / 3600);
+            const m = Math.floor((remaining % 3600) / 60);
+            const s = remaining % 60;
+            return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
+        }
+
+        // ===== DATE CARD =====
+        function updateDateCard(gregorian, hijri) {
+            if (!gregorian && !hijri) return;
+            const dateKey = gregorian + '|' + hijri;
+            if (dateKey === lastDateKey) return;
+            lastDateKey = dateKey;
+
+            const gregorianEl = document.getElementById('gregorianDate');
+            const hijriEl = document.getElementById('hijriDate');
+            if (gregorianEl) gregorianEl.textContent = gregorian;
+            if (hijriEl) hijriEl.textContent = hijri;
+        }
+
+        function checkMidnightRollover() {
+            if (!horizonData) return;
+            const now = new Date();
+            const todayKey = now.toISOString().slice(0, 10);
+            if (todayKey !== lastDateKey) {
+                fetch('/api/horizon-data')
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.gregorian_date && data.hijri_date) {
+                            updateDateCard(data.gregorian_date, data.hijri_date);
+                        }
+                        lastDateKey = todayKey;
+                    })
+                    .catch(() => {});
+            }
+        }
+
+        function updateCountdownDisplay() {
+            if (!horizonData) return;
+            const isDay = horizonData.is_daytime;
+
+            if (isDay) {
+                const label = document.getElementById('countdownLabel');
+                const time = document.getElementById('countdownTime');
+                const sub = document.getElementById('countdownSub');
+                label.textContent = 'TIME UNTIL ' + horizonData.next_prayer_label;
+                time.textContent = horizonData.countdown_hhmmss;
+                sub.textContent = 'Next prayer at ' + horizonData.next_prayer_time;
+            } else {
+                const label = document.getElementById('countdownLabelNight');
+                const time = document.getElementById('countdownTimeNight');
+                const sub = document.getElementById('countdownSubNight');
+                label.textContent = 'TIME UNTIL ' + horizonData.next_prayer_label;
+                time.textContent = horizonData.countdown_hhmmss;
+                sub.textContent = 'Next prayer at ' + horizonData.next_prayer_time;
+            }
+        }
+
+        function updateHorizonCountdown() {
+            if (!horizonData) return;
+
+            fetch('/api/horizon-data')
+                .then(r => r.json())
+                .then(data => {
+                    horizonData = data;
+
+                    // Update countdown
+                    updateCountdownDisplay();
+
+                    // Check for day/night transition
+                    const currentMode = data.is_daytime ? 'day' : 'night';
+                    if (currentMode !== lastHorizonState && !horizonTransitioning) {
+                        horizonTransitioning = true;
+                        lastHorizonState = currentMode;
+                        setTimeout(() => { horizonTransitioning = false; }, 1500);
+                    }
+
+                    // Re-render celestial positions (no timeline rebuild)
+                    renderHorizon(false);
+                })
+                .catch(() => {});
+        }
+
+        // Check for midnight date rollover once per minute
+        setInterval(checkMidnightRollover, 60000);
 
         // ===== NOTIFICATIONS =====
         let notifTimeout;
