@@ -179,20 +179,23 @@ curl -X POST http://localhost:62011/api/play-athan \
 
 ## 🐳 Docker Support
 
-```dockerfile
-# Build and run with Docker
-docker build -t athan-system .
-docker run -d -p 62011:62011 --name athan-system athan-system:1.1
+```bash
+# Build and run with Docker (uses host networking for Chromecast discovery)
+docker compose up -d --build
 ```
+
+**Note**: V1.2 uses `network_mode: host` for mDNS/SSDP Chromecast discovery. The app listens directly on port 62011 of the host.
 
 ## 🔍 Troubleshooting
 
 ### Common Issues
 
-#### Google Home Not Found
-- Ensure devices are on the same WiFi network
-- Check device name spelling in configuration
-- Try refreshing the device list
+#### Google Home Not Found (Docker)
+- **Host networking required**: V1.2 uses `network_mode: host` for mDNS/SSDP multicast
+- Ensure Google Home/Chromecast devices are on the same network as the host
+- Verify device name in Speaker Settings matches exactly (case-sensitive)
+- Click "Refresh Devices" to re-trigger discovery
+- Check application logs: `docker logs athan-system-v12` for discovery output
 
 #### Audio Not Playing
 - Verify Google Home volume is not muted

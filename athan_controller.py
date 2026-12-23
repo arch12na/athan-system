@@ -6,9 +6,12 @@ import threading
 import socket
 import math
 import gc
+import random
+import shutil
 import time
 import psutil
 import sys
+from collections import OrderedDict
 from datetime import datetime, timedelta
 try:
     from flask import Flask, jsonify, request, render_template, send_from_directory
@@ -101,6 +104,8 @@ except ImportError:
 import re
 import ssl
 import subprocess
+import logging
+from logging.handlers import RotatingFileHandler
 
 # ===== CONFIG =====
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -119,6 +124,8 @@ CAST_CACHE = {}
 CAST_CACHE_TIMEOUT = 300  # 5 minutes
 LAST_CLEANUP = time.time()
 CLEANUP_INTERVAL = 600  # 10 minutes
+CAST_LOCK = threading.Lock()
+SETTINGS_LOCK = threading.Lock()
 
 # Health monitoring settings
 MAX_MEMORY_MB = 500  # MB
@@ -133,6 +140,13 @@ os.makedirs(TEMPLATES_DIR, exist_ok=True)
 os.makedirs(AUDIO_DIR, exist_ok=True)
 logs_dir = os.path.join(BASE_DIR, 'logs')
 os.makedirs(logs_dir, exist_ok=True)
+
+# Log rotation: 10MB max, keep 5 backups
+health_log_path = os.path.join(logs_dir, 'health.log')
+health_handler = RotatingFileHandler(
+    health_log_path, maxBytes=10 * 1024 * 1024, backupCount=5
+)
+health_handler.setFormatter(logging.Formatter('[%(asctime)s] %(levelname)s: %(message)s'))
 
 # ===== PRAYER TIME CALCULATIONS =====
 class PrayerTimeCalculator:
@@ -311,6 +325,7 @@ def load_settings():
             "isha": True
         },
         "cast_name": "Athan Speaker Group",
+        "athan_volume": 50,
         "timezone": "America/New_York",
         "location": {
             "latitude": 40.7128,
@@ -354,8 +369,24 @@ def load_settings():
     return defaults
 
 def save_settings(settings):
-    with open(SETTINGS_FILE, 'w') as f:
-        json.dump(settings, f, indent=2)
+    """Save settings to disk atomically to prevent corruption."""
+    tmp_file = SETTINGS_FILE + '.tmp'
+    try:
+        with open(tmp_file, 'w') as f:
+            json.dump(settings, f, indent=2)
+        try:
+            os.replace(tmp_file, SETTINGS_FILE)
+        except OSError:
+            # os.replace can fail on bind mounts; fall back to direct write
+            with open(SETTINGS_FILE, 'w') as f:
+                json.dump(settings, f, indent=2)
+    except Exception:
+        # Clean up temp file on failure
+        try:
+            os.remove(tmp_file)
+        except OSError:
+            pass
+        raise
 
 settings = load_settings()
 
@@ -405,59 +436,77 @@ def get_server_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         s.connect(("8.8.8.8", 80))
-        return s.getsockname()[0]
-    except:
-        return '127.0.0.1'
+        ip = s.getsockname()[0]
+        # Validate the IP is not a loopback or link-local address
+        if ip != '127.0.0.1' and not ip.startswith('169.254.'):
+            return ip
+    except Exception:
+        pass
     finally:
         s.close()
+
+    # Fallback: resolve hostname
+    try:
+        ip = socket.gethostbyname(socket.gethostname())
+        if ip != '127.0.0.1' and not ip.startswith('169.254.'):
+            return ip
+    except Exception:
+        pass
+
+    # Last resort: return 127.0.0.1 — works only if Chromecast is on the same host
+    return '127.0.0.1'
 
 def cleanup_old_connections():
     """Clean up old cached connections and force garbage collection"""
     global CAST_CACHE, LAST_CLEANUP
 
     current_time = time.time()
-    if current_time - LAST_CLEANUP < CLEANUP_INTERVAL:
-        return
+    with CAST_LOCK:
+        if current_time - LAST_CLEANUP < CLEANUP_INTERVAL:
+            return
 
-    print("Cleaning up old connections...")
+        print("Cleaning up old connections...")
 
-    # Clean up old cached connections
-    expired_keys = []
-    for key, (cast, timestamp) in CAST_CACHE.items():
-        if current_time - timestamp > CAST_CACHE_TIMEOUT:
-            expired_keys.append(key)
-            try:
-                if hasattr(cast, 'disconnect'):
-                    cast.disconnect()
-            except:
-                pass
+        # Clean up old cached connections
+        expired_keys = []
+        for key, (cast, timestamp) in CAST_CACHE.items():
+            if current_time - timestamp > CAST_CACHE_TIMEOUT:
+                expired_keys.append(key)
+                try:
+                    if hasattr(cast, 'disconnect'):
+                        cast.disconnect()
+                except Exception:
+                    pass
 
-    for key in expired_keys:
-        del CAST_CACHE[key]
+        for key in expired_keys:
+            del CAST_CACHE[key]
 
-    # Force garbage collection
-    gc.collect()
-    LAST_CLEANUP = current_time
-    print(f"Cleaned up {len(expired_keys)} old connections")
+        # Force garbage collection
+        gc.collect()
+        LAST_CLEANUP = current_time
+        print(f"Cleaned up {len(expired_keys)} old connections")
 
 def get_cast():
     """Discover and return the named Chromecast device with connection management."""
     cleanup_old_connections()
 
-    cast_name = settings['cast_name']
+    with SETTINGS_LOCK:
+        cast_name = settings['cast_name']
+
     current_time = time.time()
 
     # Check cache first
-    if cast_name in CAST_CACHE:
-        cached_cast, timestamp = CAST_CACHE[cast_name]
-        if current_time - timestamp < CAST_CACHE_TIMEOUT:
-            try:
-                # Verify the connection is still good
-                if hasattr(cached_cast, 'status') and cached_cast.status:
-                    return cached_cast
-            except:
-                # Connection is bad, remove from cache
-                del CAST_CACHE[cast_name]
+    with CAST_LOCK:
+        if cast_name in CAST_CACHE:
+            cached_cast, timestamp = CAST_CACHE[cast_name]
+            if current_time - timestamp < CAST_CACHE_TIMEOUT:
+                try:
+                    # Verify the connection is still good
+                    if hasattr(cached_cast, 'status') and cached_cast.status:
+                        return cached_cast
+                except Exception:
+                    # Connection is bad, remove from cache
+                    del CAST_CACHE[cast_name]
 
     try:
         print(f"Discovering Chromecast device: {cast_name}")
@@ -471,7 +520,8 @@ def get_cast():
             cast.wait(timeout=15)
 
             # Cache the connection
-            CAST_CACHE[cast_name] = (cast, current_time)
+            with CAST_LOCK:
+                CAST_CACHE[cast_name] = (cast, current_time)
 
             # Clean up browser to prevent socket leaks
             if browser:
@@ -491,16 +541,20 @@ def get_cast():
 
 # ===== HEALTH MONITORING =====
 def log_health_message(message, level="INFO"):
-    """Log health monitoring messages"""
+    """Log health monitoring messages with rotation"""
     timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     log_message = f"[{timestamp}] {level}: {message}"
     print(log_message)
 
-    # Also log to file
+    # Also log to rotating file handler
     try:
-        log_file = os.path.join(BASE_DIR, 'logs', 'health.log')
-        with open(log_file, 'a') as f:
-            f.write(log_message + '\n')
+        level_map = {
+            "INFO": logging.INFO,
+            "WARNING": logging.WARNING,
+            "ERROR": logging.ERROR,
+            "CRITICAL": logging.CRITICAL,
+        }
+        health_handler.log(level_map.get(level, logging.INFO), log_message)
     except Exception:
         pass
 
@@ -651,7 +705,7 @@ def download_youtube_audio(url, filename):
 
         # Configure yt-dlp options
         ydl_opts = {
-            'format': 'bestaudio[ext=m4a]/bestaudio/best',
+            'format': 'bestaudio/m4a/best',
             'outtmpl': os.path.join(AUDIO_DIR, f'{base_name}.%(ext)s'),
             'postprocessors': [{
                 'key': 'FFmpegExtractAudio',
@@ -660,6 +714,15 @@ def download_youtube_audio(url, filename):
             }],
             'quiet': True,
             'no_warnings': True,
+            # Browser-like headers to avoid YouTube 403 Forbidden errors
+            'http_headers': {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                'Accept-Language': 'en-us,en;q=0.5',
+                'Sec-Fetch-Mode': 'navigate',
+            },
+            # Prefer m3u8 HLS URLs which are more reliable for audio-only streams
+            'extractor_args': {'youtube': {'m3u8_hls_format': 'format_id'}},
         }
 
         # Try to find ffmpeg location using multiple methods
@@ -683,7 +746,6 @@ def download_youtube_audio(url, filename):
 
         # Method 3: Try using PATH environment variable
         if not ffmpeg_path:
-            import shutil
             ffmpeg_exe = shutil.which('ffmpeg')
             if ffmpeg_exe:
                 ffmpeg_path = os.path.dirname(ffmpeg_exe)
@@ -743,26 +805,89 @@ def download_youtube_audio(url, filename):
         return False, f"Download failed: {str(e)}"
 
 # ===== ATHAN PLAYBACK =====
+def _enforce_volume(cast, target_volume_0_to_1, max_retries=3):
+    """Set and verify Chromecast volume before playback.
+
+    Returns True if volume was successfully applied, False otherwise.
+    """
+    for attempt in range(1, max_retries + 1):
+        try:
+            # Ensure the cast object is alive
+            if hasattr(cast, 'status') and cast.status is None:
+                print("  Volume: device status is None, skipping")
+                return False
+
+            cast.set_volume(target_volume_0_to_1)
+
+            # Small delay to let the device apply the volume change
+            time.sleep(0.15)
+
+            # Verify volume was applied (cast.status.volume may not exist for all devices)
+            if hasattr(cast, 'status') and cast.status and hasattr(cast.status, 'volume'):
+                actual = cast.status.volume.get('volume', 0) if isinstance(cast.status.volume, dict) else cast.status.volume
+                if isinstance(actual, (int, float)):
+                    diff = abs(actual - target_volume_0_to_1)
+                    print(f"  Volume set to {target_volume_0_to_1:.2f}, verified {actual:.2f} (diff {diff:.3f})")
+                    if diff < 0.05:
+                        return True
+                else:
+                    print(f"  Volume set to {target_volume_0_to_1:.2f}, verified (type {type(actual).__name__})")
+                    return True
+            else:
+                # No status available — trust the set_volume call
+                print(f"  Volume set to {target_volume_0_to_1:.2f} (no status to verify)")
+                return True
+
+        except Exception as e:
+            print(f"  Volume set attempt {attempt}/{max_retries} failed: {e}")
+            if attempt < max_retries:
+                time.sleep(0.2)
+                # Try refreshing the connection
+                try:
+                    if hasattr(cast, 'status') and cast.status is None:
+                        cast.wait(timeout=5)
+                except Exception:
+                    pass
+
+    print(f"  Volume enforcement failed after {max_retries} attempts")
+    return False
+
+
 def play_athan(prayer_name=None):
-    """Play athan for specific prayer or default"""
+    """Play athan for specific prayer or default, enforcing configured volume first."""
     cast = get_cast()
     if not cast:
-        print(f"Cast '{settings['cast_name']}' not found.")
+        with SETTINGS_LOCK:
+            cast_name = settings['cast_name']
+        print(f"Cast '{cast_name}' not found.")
         return False
 
+    # Read the latest volume from settings (never use cached values)
+    with SETTINGS_LOCK:
+        target_vol_pct = settings.get('athan_volume', 50)
+        enabled_prayers = settings.get('enabled_prayers', {}).copy()
+        athan_files = settings.get('athan_files', {}).copy()
+        cast_name = settings['cast_name']
+    target_vol = max(0.0, min(1.0, target_vol_pct / 100.0))
+    print(f"Enforcing Athan volume: {target_vol_pct}% ({target_vol:.2f})")
+
     try:
+        # Enforce volume BEFORE any media operation
+        volume_ok = _enforce_volume(cast, target_vol)
+        if not volume_ok:
+            print(f"WARNING: Could not enforce volume to {target_vol:.2f}, proceeding with current volume")
+
         mc = cast.media_controller
         server_ip = get_server_ip()
 
         # Determine which audio file to play
-        if prayer_name and prayer_name.lower() in settings['athan_files']:
-            audio_file = settings['athan_files'][prayer_name.lower()]
+        if prayer_name and prayer_name.lower() in athan_files:
+            audio_file = athan_files[prayer_name.lower()]
 
             # Handle random selection
             if audio_file == 'random':
                 available_files = get_available_audio_files()
                 if available_files:
-                    import random
                     audio_file = random.choice(available_files)
                     print(f"Random selection: {audio_file}")
                 else:
@@ -771,7 +896,6 @@ def play_athan(prayer_name=None):
             # For test/default athan, play a random available file
             available_files = get_available_audio_files()
             if available_files:
-                import random
                 audio_file = random.choice(available_files)
                 print(f"Test athan - random selection: {audio_file}")
             else:
@@ -781,7 +905,6 @@ def play_athan(prayer_name=None):
             # Fallback for unknown prayer names
             available_files = get_available_audio_files()
             if available_files:
-                import random
                 audio_file = random.choice(available_files)
                 print(f"Fallback - random selection: {audio_file}")
             else:
@@ -809,8 +932,9 @@ def play_athan(prayer_name=None):
     except Exception as e:
         print(f"Error playing athan: {e}")
         # Clear any cached connection on error
-        if settings['cast_name'] in CAST_CACHE:
-            del CAST_CACHE[settings['cast_name']]
+        with CAST_LOCK:
+            if cast_name in CAST_CACHE:
+                del CAST_CACHE[cast_name]
         return False
 
 # ===== SCHEDULING =====
@@ -884,7 +1008,6 @@ def get_today_prayer_times():
     prayer_order = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']
 
     # Use OrderedDict to maintain order
-    from collections import OrderedDict
     formatted_times = OrderedDict()
 
     for prayer in prayer_order:
@@ -921,6 +1044,13 @@ def handle_settings():
         # Update settings
         if 'cast_name' in data:
             settings['cast_name'] = data['cast_name']
+        if 'athan_volume' in data:
+            vol = data['athan_volume']
+            try:
+                vol = max(0, min(100, int(vol)))
+            except (TypeError, ValueError):
+                vol = settings.get('athan_volume', 50)
+            settings['athan_volume'] = vol
         if 'timezone' in data:
             settings['timezone'] = data['timezone']
         if 'location' in data:
@@ -967,8 +1097,12 @@ def test_connection():
     """Test Chromecast connection"""
     cast = get_cast()
     if cast:
-        return jsonify({"success": True, "cast_name": cast.name, "status": cast.status})
-    return jsonify({"success": False, "error": "Cast device not found"}), 404
+        return jsonify({
+            "success": True,
+            "cast_name": cast.name,
+            "status": "connected"
+        })
+    return jsonify({"success": False, "error": "Cast device not found"}), 200
 
 @app.route('/api/available-casts')
 def api_available_casts():
@@ -987,10 +1121,6 @@ def get_timezone_for_coordinates(latitude, longitude):
         print("timezonefinder not available, trying alternative methods")
         # Fallback: use a simple web API for timezone lookup
         try:
-            import urllib.parse
-            import urllib.request
-            import json
-
             # Use a free timezone API
             url = f"http://worldtimeapi.org/api/timezone"
             with urllib.request.urlopen(url, timeout=5) as response:
@@ -1373,83 +1503,6 @@ log_health_message(f"Open files limit: {MAX_OPEN_FILES}")
 log_health_message(f"Max uptime: {MAX_UPTIME_HOURS} hours")
 
 scheduler.start()
-
-def create_self_signed_cert():
-    """Create self-signed SSL certificate for HTTPS"""
-    cert_file = os.path.join(BASE_DIR, 'cert.pem')
-    key_file = os.path.join(BASE_DIR, 'key.pem')
-
-    # Check if certificates already exist
-    if os.path.exists(cert_file) and os.path.exists(key_file):
-        return cert_file, key_file
-
-    try:
-        print("🔐 Generating self-signed SSL certificate...")
-
-        # Get server IP for better certificate
-        server_ip = get_server_ip()
-
-        # Create a more comprehensive certificate with SAN (Subject Alternative Names)
-        config_file = os.path.join(BASE_DIR, 'openssl.conf')
-
-        # Create OpenSSL config file for SAN
-        config_content = f"""[req]
-distinguished_name = req_distinguished_name
-req_extensions = v3_req
-prompt = no
-
-[req_distinguished_name]
-C = US
-ST = Local
-L = Local
-O = Athan System
-CN = {server_ip}
-
-[v3_req]
-keyUsage = keyEncipherment, dataEncipherment
-extendedKeyUsage = serverAuth
-subjectAltName = @alt_names
-
-[alt_names]
-DNS.1 = localhost
-DNS.2 = athan.local
-DNS.3 = {server_ip}
-IP.1 = {server_ip}
-IP.2 = 127.0.0.1
-"""
-
-        with open(config_file, 'w') as f:
-            f.write(config_content)
-
-        # Generate certificate using OpenSSL with config file
-        cmd = [
-            'openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-keyout', key_file,
-            '-out', cert_file, '-days', '365', '-nodes', '-config', config_file,
-            '-extensions', 'v3_req'
-        ]
-
-        result = subprocess.run(cmd, check=True, capture_output=True, text=True)
-
-        # Clean up config file
-        os.remove(config_file)
-
-        print("✅ SSL certificate generated successfully")
-        return cert_file, key_file
-
-    except (subprocess.CalledProcessError, FileNotFoundError) as e:
-        print(f"⚠️  OpenSSL failed: {e}")
-        print("🔄 Falling back to HTTP-only mode...")
-
-        # Remove any partially created files
-        for file in [cert_file, key_file, os.path.join(BASE_DIR, 'openssl.conf')]:
-            if os.path.exists(file):
-                os.remove(file)
-
-        return None, None
-
-def setup_local_domain():
-    """Local domain setup disabled - using IP access only"""
-    return False
 
 def start_server():
     """Start the Flask server with simple IP access"""

@@ -22,5 +22,6 @@
     "asr": "athan_asr.mp3",
     "maghrib": "athan_maghrib.mp3",
     "isha": "athan_isha.mp3"
-  }
+  },
+  "athan_volume": 50
 }

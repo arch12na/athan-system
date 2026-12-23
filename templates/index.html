@@ -2,991 +2,1306 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="robots" content="noindex, nofollow">
     <title>Athan System</title>
-    <link rel="icon" type="image/png" href="/static/athansystem.png">
-    <link rel="shortcut icon" type="image/png" href="/static/athansystem.png">
-    <link rel="apple-touch-icon" href="/static/athansystem.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/static/athansystem.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="/static/athansystem.png">
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        /* ===== DESIGN TOKENS — Midnight Gold ===== */
+        :root {
+            /* Core palette */
+            --bg-primary: #080808;
+            --bg-secondary: #141414;
+            --text-primary: #F5F5F7;
+            --text-secondary: #C0C0C8;
+            --text-tertiary: #777780;
+            --gold: #D4AF37;
+            --gold-highlight: #F2D785;
+            --silver: #C0C0C8;
+            --titanium: #777780;
+            /* Glass materials */
+            --glass-bg: rgba(20, 20, 20, 0.65);
+            --glass-bg-hover: rgba(28, 28, 28, 0.75);
+            --glass-border: rgba(192, 192, 200, 0.12);
+            --glass-border-hover: rgba(192, 192, 200, 0.22);
+            --glass-highlight: rgba(242, 215, 133, 0.08);
+            --glass-blur: 40px;
+            /* Metallic gradients */
+            --gold-gradient: linear-gradient(135deg, #D4AF37 0%, #F2D785 50%, #D4AF37 100%);
+            --silver-gradient: linear-gradient(135deg, #A8A8B0 0%, #C0C0C8 50%, #D8D8E0 100%);
+            --gold-subtle: linear-gradient(135deg, rgba(212,175,55,0.12) 0%, rgba(242,215,133,0.06) 100%);
+            /* Status */
+            --success: #30D158;
+            --success-glow: rgba(48, 209, 88, 0.25);
+            --warning: #D4AF37;
+            --warning-glow: rgba(212, 175, 55, 0.25);
+            --danger: #FF6B5A;
+            --danger-glow: rgba(255, 107, 90, 0.25);
+            /* Sizing */
+            --radius-sm: 10px;
+            --radius-md: 16px;
+            --radius-lg: 24px;
+            --radius-xl: 32px;
+            --radius-pill: 9999px;
+            --space-xs: 4px;
+            --space-sm: 8px;
+            --space-md: 16px;
+            --space-lg: 24px;
+            --space-xl: 32px;
+            --space-2xl: 48px;
+            --space-3xl: 64px;
+            /* Typography */
+            --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif;
+            --font-mono: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            /* Transitions */
+            --transition-fast: 0.15s cubic-bezier(0.2, 0, 0, 1);
+            --transition-base: 0.25s cubic-bezier(0.2, 0, 0, 1);
+            --transition-spring: 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            --transition-smooth: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
+        /* ===== RESET & BASE ===== */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
         html {
-            overflow-x: hidden;
+            font-size: 16px;
+            -webkit-text-size-adjust: 100%;
+            scroll-behavior: smooth;
         }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #6B46C1 0%, #D97706 35%, #1E40AF 70%, #7C3AED 100%);
-            color: rgba(255, 255, 255, 0.9);
-            min-height: 100vh;
-            padding: 10px;
-            position: relative;
+            font-family: var(--font-sans);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100dvh;
             overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
         }
 
-        .container {
+        /* ===== AMBIENT BACKGROUND — Smooth flowing metallic glow ===== */
+        .ambient-bg {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            overflow: hidden;
+            background: var(--bg-primary);
+        }
+
+        .ambient-bg::before {
+            content: '';
+            position: absolute;
+            top: -40%;
+            left: -30%;
+            width: 180%;
+            height: 180%;
+            background:
+                radial-gradient(ellipse 500px 500px at 25% 25%, rgba(212, 175, 55, 0.055) 0%, transparent 70%),
+                radial-gradient(ellipse 400px 400px at 75% 20%, rgba(192, 192, 200, 0.035) 0%, transparent 70%),
+                radial-gradient(ellipse 350px 350px at 55% 75%, rgba(242, 215, 133, 0.035) 0%, transparent 70%);
+            will-change: transform;
+            transform: translate3d(0, 0, 0);
+            animation: ambientDrift 40s ease-in-out infinite;
+        }
+
+        @keyframes ambientDrift {
+            0%   { transform: translate3d(0, 0, 0); }
+            25%  { transform: translate3d(3%, -2%, 0); }
+            50%  { transform: translate3d(-2%, 3%, 0); }
+            75%  { transform: translate3d(-3%, -1%, 0); }
+            100% { transform: translate3d(0, 0, 0); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .ambient-bg::before {
+                animation-duration: 0.01ms;
+                animation-iteration-count: 1;
+            }
+        }
+
+        /* ===== GLASS MATERIAL — Smoked glass with metallic borders ===== */
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+            -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+            border: 0.5px solid var(--glass-border);
+            box-shadow:
+                0 0 0 0.5px rgba(0, 0, 0, 0.3),
+                inset 0 0.5px 0 rgba(192, 192, 200, 0.06),
+                inset 0.5px 0 0 rgba(192, 192, 200, 0.03),
+                0 8px 32px rgba(0, 0, 0, 0.5),
+                0 2px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        .glass-strong {
+            background: rgba(20, 20, 20, 0.85);
+            backdrop-filter: blur(60px) saturate(180%);
+            -webkit-backdrop-filter: blur(60px) saturate(180%);
+            border: 0.5px solid var(--glass-border-hover);
+            box-shadow:
+                0 0 0 0.5px rgba(0, 0, 0, 0.4),
+                inset 0 0.5px 0 rgba(192, 192, 200, 0.08),
+                inset 0.5px 0 0 rgba(192, 192, 200, 0.04),
+                0 16px 48px rgba(0, 0, 0, 0.6),
+                0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+
+        /* ===== LAYOUT ===== */
+        .app-shell {
             max-width: 1200px;
             margin: 0 auto;
-            background: rgba(28, 28, 30, 0.85);
-            border: 1px solid rgba(99, 99, 102, 0.3);
-            border-radius: 16px;
-            padding: 20px;
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-            width: 100%;
-            max-width: calc(100% - 20px);
-            word-wrap: break-word;
-            overflow-wrap: break-word;
+            padding: var(--space-lg) var(--space-md);
+            min-height: 100dvh;
         }
 
-        .header {
+        @media (min-width: 768px) {
+            .app-shell { padding: var(--space-xl) var(--space-xl); }
+        }
+
+        @media (min-width: 1024px) {
+            .app-shell { padding: var(--space-2xl) var(--space-2xl); }
+        }
+
+        /* ===== HEADER ===== */
+        .app-header {
             text-align: center;
-            margin-bottom: 50px;
+            padding: var(--space-2xl) 0 var(--space-xl);
+            margin-bottom: var(--space-lg);
         }
 
-        .header h1 {
-            color: rgba(255, 255, 255, 0.95);
-            font-size: 2.5em;
-            font-weight: 600;
-            margin-bottom: 10px;
-            letter-spacing: -0.01em;
+        .app-header .logo {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: var(--space-md);
         }
 
-        .header p {
-            color: rgba(174, 174, 178, 0.9);
-            font-size: 1.1em;
+        .app-header .logo svg {
+            width: 85px;
+            height: 85px;
+        }
+
+        @media (max-width: 767px) {
+            .app-header .logo svg {
+                width: 70px;
+                height: 70px;
+            }
+        }
+
+        .app-header h1 {
+            font-size: clamp(1.75rem, 4vw, 2.5rem);
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            background: linear-gradient(180deg, #F5F5F7 0%, #C0C0C8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: var(--space-xs);
+        }
+
+        .app-header .subtitle {
+            font-size: clamp(0.875rem, 2vw, 1rem);
+            color: var(--text-tertiary);
             font-weight: 400;
         }
 
-        .main-grid {
+        /* subtitle moved above with title gradient */
+
+        /* ===== STATUS BAR ===== */
+        .status-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--space-md);
+            padding: var(--space-md) var(--space-lg);
+            border-radius: var(--radius-lg);
+            margin-bottom: var(--space-xl);
+            font-size: 0.875rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .status-dot.connected {
+            background: var(--success);
+            box-shadow: 0 0 8px var(--success-glow);
+        }
+
+        .status-dot.disconnected {
+            background: var(--danger);
+            box-shadow: 0 0 8px var(--danger-glow);
+        }
+
+        .status-dot.checking {
+            background: var(--warning);
+            box-shadow: 0 0 8px var(--warning-glow);
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* ===== GRID LAYOUT ===== */
+        .dashboard-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 25px;
-            margin-bottom: 30px;
+            grid-template-columns: 1fr;
+            gap: var(--space-md);
         }
 
-        .card {
-            background: rgba(44, 44, 46, 0.85);
-            border: 1px solid rgba(99, 99, 102, 0.2);
-            border-radius: 12px;
-            padding: 24px;
-            backdrop-filter: blur(15px);
-            -webkit-backdrop-filter: blur(15px);
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-            transition: all 0.2s ease;
+        @media (min-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: var(--space-lg);
+            }
         }
 
-        .card:hover {
-            background: rgba(58, 58, 60, 0.9);
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        @media (min-width: 1024px) {
+            .dashboard-grid {
+                grid-template-columns: repeat(12, 1fr);
+                gap: var(--space-lg);
+            }
+            .prayer-panel { grid-column: span 5; }
+            .settings-panel { grid-column: span 7; }
+            .audio-panel { grid-column: span 7; }
+            .speaker-panel { grid-column: span 5; }
         }
 
-        .card h2 {
-            color: rgba(255, 255, 255, 0.95);
-            margin-bottom: 20px;
-            font-size: 1.4em;
+        /* ===== PANELS ===== */
+        .panel {
+            border-radius: var(--radius-lg);
+            padding: var(--space-lg);
+            transition: background var(--transition-base);
+        }
+
+        .panel:hover {
+            background: var(--glass-bg-hover);
+        }
+
+        .panel-title .icon {
+            background: var(--silver-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .panel-title {
+            font-size: 1.125rem;
             font-weight: 600;
-            border-bottom: 1px solid rgba(99, 99, 102, 0.3);
-            padding-bottom: 12px;
+            margin-bottom: var(--space-lg);
+            display: flex;
+            align-items: center;
+            gap: var(--space-sm);
         }
 
-        .prayer-times {
-            grid-row: span 2;
+        .panel-title .icon {
+            font-size: 1.25rem;
+        }
+
+        /* ===== PRAYER TIMES ===== */
+        .prayer-list {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-sm);
         }
 
         .prayer-item {
-            display: flex;
-            justify-content: space-between;
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
             align-items: center;
-            padding: 16px;
-            margin: 12px 0;
-            background: rgba(58, 58, 60, 0.6);
-            border: 1px solid rgba(99, 99, 102, 0.2);
-            border-radius: 10px;
-            backdrop-filter: blur(10px);
-            transition: all 0.2s ease;
+            padding: var(--space-md);
+            border-radius: var(--radius-md);
+            background: linear-gradient(135deg, rgba(212,175,55,0.10) 0%, rgba(242,215,133,0.04) 100%);
+            border: 0.5px solid rgba(212, 175, 55, 0.25);
+            transition: all var(--transition-base);
         }
 
-        .prayer-item:hover {
-            background: rgba(72, 72, 74, 0.8);
-            border-color: rgba(120, 120, 128, 0.4);
+        .prayer-item > .prayer-info {
+            text-align: left;
         }
 
-        .prayer-name {
-            font-weight: 500;
-            color: rgba(255, 255, 255, 0.9);
-            text-transform: capitalize;
-            font-size: 1em;
-        }
-
-        .prayer-time {
-            font-size: 1.2em;
-            color: rgba(255, 255, 255, 0.95);
-            font-weight: 600;
+        .prayer-item > .prayer-time {
+            text-align: center;
             font-variant-numeric: tabular-nums;
         }
 
-        .prayer-toggle {
+        .prayer-item > label.toggle {
+            justify-self: end;
+        }
+
+        .prayer-item:hover {
+            background: linear-gradient(135deg, rgba(212,175,55,0.16) 0%, rgba(242,215,133,0.07) 100%);
+            border-color: rgba(212, 175, 55, 0.35);
+        }
+
+        .prayer-info {
             display: flex;
             align-items: center;
-            gap: 15px;
+            gap: var(--space-md);
         }
 
-        .toggle-switch {
+        .prayer-name {
+            font-size: 0.9375rem;
+            font-weight: 500;
+            text-transform: capitalize;
+            color: var(--gold-highlight);
+        }
+
+        .prayer-time {
+            font-size: 1.125rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            background: var(--gold-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* ===== TOGGLE SWITCH — Metallic Gold Finish ===== */
+        .toggle {
             position: relative;
-            width: 51px;
-            height: 31px;
-            background: rgba(99, 99, 102, 0.6);
-            border-radius: 16px;
+            width: 44px;
+            height: 26px;
+            flex-shrink: 0;
+        }
+
+        .toggle input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+            position: absolute;
+        }
+
+        .toggle-track {
+            position: absolute;
+            inset: 0;
+            border-radius: var(--radius-pill);
+            /* Disabled: dark brushed titanium / smoked black */
+            background:
+                linear-gradient(160deg, rgba(60, 60, 63, 0.6) 0%, rgba(30, 30, 32, 0.9) 100%),
+                linear-gradient(180deg, rgba(192, 192, 200, 0.08) 0%, transparent 60%);
+            border: 0.5px solid rgba(192, 192, 200, 0.12);
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
-        .toggle-switch.active {
-            background: rgba(52, 199, 89, 1);
-        }
-
-        .toggle-switch::after {
+        .toggle-track::after {
             content: '';
             position: absolute;
-            top: 2px;
-            left: 2px;
-            width: 27px;
-            height: 27px;
-            background: rgba(255, 255, 255, 1);
+            top: 3px;
+            left: 3px;
+            width: 20px;
+            height: 20px;
             border-radius: 50%;
-            transition: all 0.2s ease;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            /* Polished platinum-silver thumb */
+            background:
+                radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.9) 0%, transparent 50%),
+                linear-gradient(160deg, #F0F0F4 0%, #D8D8DC 30%, #C0C0C8 60%, #A8A8B0 100%);
+            box-shadow:
+                0 1px 2px rgba(0, 0, 0, 0.3),
+                0 0 0 0.5px rgba(192, 192, 200, 0.15),
+                inset 0 0.5px 0.5px rgba(255, 255, 255, 0.5);
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
 
-        .toggle-switch.active::after {
-            left: 22px;
+        /* Enabled state: polished champagne-gold metallic */
+        .toggle input:checked + .toggle-track {
+            background:
+                linear-gradient(160deg,
+                    #E0BF45 0%,
+                    #F4DB85 20%,
+                    #D4AF37 45%,
+                    #F4DB85 55%,
+                    #C49B2A 75%,
+                    #B89029 100%
+                );
+            border-color: rgba(244, 219, 133, 0.4);
+            box-shadow:
+                0 0 16px rgba(212, 175, 55, 0.12),
+                inset 0 0.5px 0 rgba(255, 255, 255, 0.25),
+                inset 0.5px 0.5px 0 rgba(255, 255, 255, 0.15),
+                inset -0.5px -0.5px 0 rgba(184, 144, 41, 0.2);
         }
 
+        .toggle input:checked + .toggle-track::after {
+            background:
+                radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.95) 0%, transparent 45%),
+                linear-gradient(160deg, #FFFFFF 0%, #F0F0F4 20%, #E0E0E4 40%, #D8D8DC 60%, #C8C8CC 80%, #B8B8C0 100%);
+            box-shadow:
+                0 1px 3px rgba(0, 0, 0, 0.35),
+                0 0 0 0.5px rgba(212, 175, 55, 0.2),
+                inset 0 0.5px 0.5px rgba(255, 255, 255, 0.6);
+        }
+
+        .toggle input:checked + .toggle-track::after {
+            transform: translateX(18px);
+        }
+
+        /* Hover states */
+        .toggle-track:hover {
+            filter: brightness(1.05);
+        }
+
+        .toggle input:checked + .toggle-track:hover {
+            box-shadow:
+                0 0 20px rgba(212, 175, 55, 0.18),
+                inset 0 0.5px 0 rgba(255, 255, 255, 0.3),
+                inset 0.5px 0.5px 0 rgba(255, 255, 255, 0.2),
+                inset -0.5px -0.5px 0 rgba(184, 144, 41, 0.25);
+        }
+
+        /* Focus ring */
+        .toggle input:focus-visible + .toggle-track {
+            outline: 2px solid var(--gold);
+            outline-offset: 2px;
+        }
+
+        /* Reduced motion */
+        @media (prefers-reduced-motion: reduce) {
+            .toggle-track,
+            .toggle-track::after {
+                transition-duration: 0.01ms;
+            }
+        }
+
+        /* ===== FORM CONTROLS ===== */
         .form-group {
-            margin-bottom: 25px;
+            margin-bottom: var(--space-md);
         }
 
-        .form-group label {
+        .form-label {
             display: block;
-            margin-bottom: 8px;
+            font-size: 0.8125rem;
             font-weight: 500;
-            color: rgba(255, 255, 255, 0.9);
-            font-size: 1em;
+            color: var(--text-secondary);
+            margin-bottom: var(--space-xs);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
         }
 
-        .form-group input,
-        .form-group select {
+        .form-input,
+        .form-select {
             width: 100%;
-            padding: 12px 16px;
-            border: 1px solid rgba(99, 99, 102, 0.4);
-            border-radius: 8px;
-            font-size: 16px;
-            background: rgba(58, 58, 60, 0.8);
-            color: rgba(255, 255, 255, 0.9);
-            backdrop-filter: blur(10px);
-            transition: all 0.2s ease;
-        }
-
-        .form-group input::placeholder {
-            color: rgba(174, 174, 178, 0.7);
-        }
-
-        .form-group input:focus,
-        .form-group select:focus {
+            padding: var(--space-sm) var(--space-md);
+            border-radius: var(--radius-sm);
+            border: 0.5px solid rgba(192, 192, 200, 0.12);
+            background: rgba(20, 20, 20, 0.8);
+            color: var(--text-primary);
+            font-size: 0.9375rem;
+            font-family: var(--font-sans);
+            transition: all var(--transition-fast);
             outline: none;
-            border-color: rgba(0, 122, 255, 0.8);
-            background: rgba(72, 72, 74, 0.9);
         }
 
-        .location-grid {
+        .form-input::placeholder {
+            color: var(--text-tertiary);
+        }
+
+        .form-input:hover,
+        .form-select:hover {
+            border-color: rgba(192, 192, 200, 0.22);
+            background: rgba(28, 28, 28, 0.85);
+        }
+
+        .form-input:focus,
+        .form-select:focus {
+            border-color: var(--gold);
+            background: rgba(212, 175, 55, 0.05);
+            box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.12);
+        }
+
+        .form-select {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23C0C0C8' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            padding-right: 36px;
+            cursor: pointer;
+        }
+
+        .form-select option {
+            background: #141414;
+            color: var(--text-primary);
+        }
+
+        .form-row {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 20px;
+            gap: var(--space-sm);
         }
 
+        @media (max-width: 480px) {
+            .form-row { grid-template-columns: 1fr; }
+        }
+
+        /* ===== BUTTONS ===== */
         .btn {
-            background: rgba(0, 122, 255, 1);
-            color: rgba(255, 255, 255, 1);
-            border: none;
-            padding: 12px 24px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 16px;
-            font-weight: 500;
-            transition: all 0.2s ease;
-            margin: 4px;
-        }
-
-        .btn:hover {
-            background: rgba(0, 122, 255, 0.8);
-        }
-
-        .btn.success {
-            background: rgba(52, 199, 89, 1);
-        }
-
-        .btn.success:hover {
-            background: rgba(52, 199, 89, 0.8);
-        }
-
-        .btn.danger {
-            background: rgba(255, 69, 58, 1);
-        }
-
-        .btn.danger:hover {
-            background: rgba(255, 69, 58, 0.8);
-        }
-
-        .btn.secondary {
-            background: rgba(142, 142, 147, 1);
-        }
-
-        .btn.secondary:hover {
-            background: rgba(142, 142, 147, 0.8);
-        }
-
-        .control-buttons {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 15px;
-            margin-top: 25px;
-        }
-
-        .status-indicator {
-            display: inline-block;
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            margin-right: 10px;
-        }
-
-        .status-connected {
-            background: rgba(52, 199, 89, 1);
-        }
-
-        .status-disconnected {
-            background: rgba(255, 69, 58, 1);
-        }
-
-        .status-info {
-            display: flex;
+            display: inline-flex;
             align-items: center;
-            margin-bottom: 16px;
-            padding: 12px;
-            background: rgba(58, 58, 60, 0.6);
-            border: 1px solid rgba(99, 99, 102, 0.2);
-            border-radius: 8px;
-            backdrop-filter: blur(10px);
+            justify-content: center;
+            gap: var(--space-xs);
+            padding: var(--space-sm) var(--space-md);
+            border-radius: var(--radius-sm);
+            border: none;
+            font-size: 0.875rem;
+            font-weight: 500;
+            font-family: var(--font-sans);
+            cursor: pointer;
+            transition: all var(--transition-base);
+            white-space: nowrap;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
         }
 
+        .btn:active { transform: scale(0.97); }
+
+        .btn-primary {
+            background: var(--gold-gradient);
+            color: #080808;
+            font-weight: 600;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #E0BF45 0%, #F8DF9A 50%, #E0BF45 100%);
+            box-shadow: 0 0 16px rgba(212, 175, 55, 0.2);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, rgba(48,209,88,0.15) 0%, rgba(48,209,88,0.08) 100%);
+            color: var(--success);
+            border: 0.5px solid rgba(48, 209, 88, 0.2);
+        }
+        .btn-success:hover {
+            background: linear-gradient(135deg, rgba(48,209,88,0.25) 0%, rgba(48,209,88,0.15) 100%);
+            border-color: rgba(48, 209, 88, 0.35);
+        }
+
+        .btn-ghost {
+            background: rgba(192, 192, 200, 0.08);
+            color: var(--text-secondary);
+            border: 0.5px solid rgba(192, 192, 200, 0.1);
+        }
+        .btn-ghost:hover {
+            background: rgba(192, 192, 200, 0.14);
+            color: var(--text-primary);
+            border-color: rgba(192, 192, 200, 0.2);
+        }
+
+        .btn-danger {
+            background: rgba(255, 107, 90, 0.1);
+            color: var(--danger);
+            border: 0.5px solid rgba(255, 107, 90, 0.12);
+        }
+        .btn-danger:hover {
+            background: rgba(255, 107, 90, 0.18);
+            border-color: rgba(255, 107, 90, 0.25);
+        }
+
+        .btn-sm {
+            padding: 6px var(--space-sm);
+            font-size: 0.8125rem;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--space-sm);
+            margin-top: var(--space-md);
+        }
+
+        /* ===== VOLUME SLIDER ===== */
         .volume-control {
             display: flex;
             align-items: center;
-            gap: 20px;
-            margin-top: 20px;
+            gap: var(--space-md);
+            padding: var(--space-md);
+            border-radius: var(--radius-md);
+            background: rgba(20, 20, 20, 0.6);
+            border: 0.5px solid rgba(192, 192, 200, 0.08);
         }
 
         .volume-slider {
             flex: 1;
             height: 6px;
-            border-radius: 3px;
-            background: rgba(99, 99, 102, 0.6);
+            border-radius: var(--radius-pill);
+            background: linear-gradient(90deg, rgba(212,175,55,0.5) 0%, rgba(192,192,200,0.15) 100%);
             outline: none;
             -webkit-appearance: none;
+            appearance: none;
+            cursor: pointer;
         }
 
         .volume-slider::-webkit-slider-thumb {
             -webkit-appearance: none;
-            width: 20px;
-            height: 20px;
+            width: 22px;
+            height: 22px;
             border-radius: 50%;
-            background: rgba(255, 255, 255, 1);
+            background: var(--gold-gradient);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(0, 0, 0, 0.1);
             cursor: pointer;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-            transition: all 0.2s ease;
+            transition: transform var(--transition-fast);
         }
 
         .volume-slider::-webkit-slider-thumb:hover {
-            transform: scale(1.05);
+            transform: scale(1.1);
         }
 
-        .notification {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            padding: 16px 20px;
-            border-radius: 12px;
-            color: rgba(255, 255, 255, 1);
-            font-weight: 500;
-            z-index: 1000;
-            display: none;
-            backdrop-filter: blur(20px);
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+        .volume-slider::-moz-range-thumb {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--gold-gradient);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+            border: none;
+            cursor: pointer;
         }
 
-        .notification.success {
-            background: rgba(52, 199, 89, 0.95);
+        .volume-value {
+            font-size: 0.875rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            min-width: 40px;
+            text-align: right;
+            color: var(--text-secondary);
         }
 
-        .notification.error {
-            background: rgba(255, 69, 58, 0.95);
+        /* ===== AUDIO FILE LIST ===== */
+        .audio-list {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-xs);
+            max-height: 320px;
+            overflow-y: auto;
+            border-radius: var(--radius-md);
+            padding: var(--space-xs);
         }
 
-        .athan-selection {
-            margin-top: 25px;
-        }
+        .audio-list::-webkit-scrollbar { width: 4px; }
+        .audio-list::-webkit-scrollbar-track { background: transparent; }
+        .audio-list::-webkit-scrollbar-thumb { background: rgba(192, 192, 200, 0.15); border-radius: 2px; }
 
-        .upload-container {
+        .audio-item {
             display: flex;
             align-items: center;
-            gap: 12px;
-            flex-wrap: wrap;
+            justify-content: space-between;
+            padding: var(--space-sm) var(--space-md);
+            border-radius: var(--radius-sm);
+            background: rgba(20, 20, 20, 0.5);
+            border: 0.5px solid transparent;
+            transition: all var(--transition-fast);
         }
 
-        .upload-progress {
-            margin-top: 12px;
-            padding: 12px;
-            background: rgba(58, 58, 60, 0.6);
-            border: 1px solid rgba(99, 99, 102, 0.2);
-            border-radius: 8px;
+        .audio-item:hover {
+            background: rgba(28, 28, 28, 0.7);
+            border-color: rgba(192, 192, 200, 0.12);
         }
+
+        .audio-name {
+            font-size: 0.875rem;
+            color: var(--text-primary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 200px;
+        }
+
+        .audio-actions {
+            display: flex;
+            gap: var(--space-xs);
+            flex-shrink: 0;
+        }
+
+        /* ===== ATHAN SELECTOR ===== */
+        .athan-selector {
+            margin-bottom: var(--space-md);
+            padding: var(--space-md);
+            border-radius: var(--radius-md);
+            background: rgba(20, 20, 20, 0.6);
+            border: 0.5px solid rgba(192, 192, 200, 0.08);
+        }
+
+        .athan-selector label {
+            display: block;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: var(--space-sm);
+            text-transform: capitalize;
+        }
+
+        .athan-selector select {
+            width: 100%;
+            padding: var(--space-sm) var(--space-md);
+            border-radius: var(--radius-sm);
+            border: 0.5px solid rgba(192, 192, 200, 0.12);
+            background: rgba(20, 20, 20, 0.8);
+            color: var(--text-primary);
+            font-size: 0.875rem;
+            font-family: var(--font-sans);
+            outline: none;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23C0C0C8' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            padding-right: 36px;
+        }
+
+        .athan-selector select option {
+            background: #141414;
+            color: var(--text-primary);
+        }
+
+        .athan-selector select:focus {
+            border-color: var(--gold);
+            box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.12);
+        }
+
+        /* ===== UPLOAD / DOWNLOAD ZONES ===== */
+        .drop-zone {
+            border: 1.5px dashed rgba(192, 192, 200, 0.15);
+            border-radius: var(--radius-md);
+            padding: var(--space-xl) var(--space-lg);
+            text-align: center;
+            cursor: pointer;
+            transition: all var(--transition-base);
+            margin-bottom: var(--space-md);
+            background: rgba(20, 20, 20, 0.3);
+        }
+
+        .drop-zone:hover {
+            border-color: var(--gold);
+            background: rgba(212, 175, 55, 0.04);
+        }
+
+        .drop-zone.dragover {
+            border-color: var(--gold-highlight);
+            background: rgba(212, 175, 55, 0.08);
+        }
+
+        .drop-zone-icon {
+            font-size: 2rem;
+            margin-bottom: var(--space-sm);
+            opacity: 0.7;
+            background: var(--silver-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .drop-zone-text {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .drop-zone-text strong {
+            color: var(--gold);
+            font-weight: 500;
+        }
+
+        /* ===== PROGRESS BAR ===== */
+        .progress-container {
+            margin-top: var(--space-sm);
+            display: none;
+        }
+
+        .progress-container.visible { display: block; }
 
         .progress-bar {
-            width: 100%;
-            height: 8px;
-            background: rgba(99, 99, 102, 0.6);
-            border-radius: 4px;
+            height: 4px;
+            border-radius: var(--radius-pill);
+            background: rgba(192, 192, 200, 0.1);
             overflow: hidden;
-            margin-bottom: 8px;
         }
 
         .progress-fill {
             height: 100%;
-            background: rgba(52, 199, 89, 1);
-            width: 0%;
+            border-radius: var(--radius-pill);
+            background: var(--gold-gradient);
             transition: width 0.3s ease;
-            border-radius: 4px;
+            width: 0%;
         }
 
-        #progressText {
-            color: rgba(255, 255, 255, 0.9);
-            font-size: 14px;
+        .progress-text {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: var(--space-xs);
         }
 
-        #selectedFileName {
-            font-size: 14px;
-            font-style: italic;
+        /* ===== SECTION DIVIDER ===== */
+        .section-divider {
+            height: 0.5px;
+            background: linear-gradient(90deg, transparent 0%, rgba(192,192,200,0.12) 20%, rgba(192,192,200,0.12) 80%, transparent 100%);
+            margin: var(--space-lg) 0;
         }
 
-        .youtube-section {
-            border-top: 1px solid rgba(99, 99, 102, 0.3);
-            padding-top: 20px;
+        .section-title {
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: var(--space-md);
         }
 
-        .youtube-container {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .youtube-inputs {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .youtube-buttons {
-            display: flex;
-            justify-content: flex-start;
-        }
-
-        .youtube-progress {
-            margin-top: 12px;
-            padding: 12px;
-            background: rgba(58, 58, 60, 0.6);
-            border: 1px solid rgba(99, 99, 102, 0.2);
-            border-radius: 8px;
-        }
-
-        #youtubeProgressText {
-            color: rgba(255, 255, 255, 0.9);
-            font-size: 14px;
-        }
-
-        .athan-file-group {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin: 12px 0;
-            padding: 12px;
-            background: rgba(58, 58, 60, 0.6);
-            border: 1px solid rgba(99, 99, 102, 0.2);
-            border-radius: 8px;
-            backdrop-filter: blur(10px);
-            transition: all 0.2s ease;
-        }
-
-        .athan-file-group:hover {
-            background: rgba(72, 72, 74, 0.8);
-        }
-
-        .athan-file-group label {
-            color: rgba(255, 255, 255, 0.9);
+        /* ===== NOTIFICATION ===== */
+        .notification {
+            position: fixed;
+            bottom: var(--space-xl);
+            left: 50%;
+            transform: translateX(-50%) translateY(120%);
+            padding: var(--space-md) var(--space-xl);
+            border-radius: var(--radius-pill);
+            font-size: 0.875rem;
             font-weight: 500;
-            margin: 0;
+            z-index: 1000;
+            opacity: 0;
+            transition: all var(--transition-smooth);
+            pointer-events: none;
+            white-space: nowrap;
         }
 
-        .athan-file-group input,
-        .athan-file-group select {
-            flex: 1;
-            margin: 0 12px;
-            background: rgba(58, 58, 60, 0.8);
-            border: 1px solid rgba(99, 99, 102, 0.4);
-            color: rgba(255, 255, 255, 0.9);
-            padding: 8px 12px;
-            border-radius: 6px;
-            font-size: 14px;
+        .notification.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
         }
 
-        .athan-dropdown {
-            cursor: pointer;
+        .notification.success {
+            background: rgba(212, 175, 55, 0.85);
+            backdrop-filter: blur(20px);
+            color: #080808;
         }
 
-        .athan-dropdown option {
-            background: rgba(44, 44, 46, 1);
-            color: rgba(255, 255, 255, 0.9);
-            padding: 8px;
+        .notification.error {
+            background: rgba(255, 107, 90, 0.85);
+            backdrop-filter: blur(20px);
+            color: #F5F5F7;
         }
 
-        .audio-file-item {
+        /* ===== LOADING STATE ===== */
+        .loading {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            margin: 8px 0;
-            padding: 12px;
-            background: rgba(58, 58, 60, 0.6);
-            border: 1px solid rgba(99, 99, 102, 0.2);
-            border-radius: 8px;
-            backdrop-filter: blur(10px);
-            transition: all 0.2s ease;
+            justify-content: center;
+            padding: var(--space-xl);
         }
 
-        .audio-file-item:hover {
-            background: rgba(72, 72, 74, 0.8);
+        .spinner {
+            width: 24px;
+            height: 24px;
+            border: 2px solid rgba(192, 192, 200, 0.1);
+            border-top-color: var(--gold);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
         }
 
-        .audio-file-name {
-            color: rgba(255, 255, 255, 0.9);
-            font-weight: 500;
-            flex: 1;
-            margin-right: 12px;
-            word-break: break-all;
+        @keyframes spin {
+            to { transform: rotate(360deg); }
         }
 
-        .audio-file-actions {
-            display: flex;
-            gap: 8px;
-            align-items: center;
+        /* ===== EMPTY STATE ===== */
+        .empty-state {
+            text-align: center;
+            padding: var(--space-xl);
+            color: var(--text-tertiary);
+            font-size: 0.875rem;
         }
 
-        .btn.small {
-            padding: 8px 12px;
-            font-size: 14px;
-            min-width: auto;
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 767px) {
+            .panel { padding: var(--space-md); }
+            .prayer-item { padding: var(--space-sm) var(--space-md); }
+            .prayer-time { font-size: 1rem; }
         }
 
-        @media (max-width: 768px) {
-            body {
-                padding: 5px;
-            }
-
-            .container {
-                padding: 15px;
-                margin: 0;
-                border-radius: 12px;
-                max-width: calc(100% - 10px);
-            }
-
-            .main-grid {
-                grid-template-columns: 1fr;
-                gap: 15px;
-            }
-
-            .location-grid {
-                grid-template-columns: 1fr;
-                gap: 15px;
-            }
-
-            .control-buttons {
-                grid-template-columns: 1fr;
-                gap: 10px;
-            }
-
-            .header {
-                margin-bottom: 30px;
-            }
-
-            .header h1 {
-                font-size: 2em;
-                margin-bottom: 8px;
-            }
-
-            .header p {
-                font-size: 1em;
-            }
-
-            .card {
-                padding: 16px;
-                border-radius: 10px;
-            }
-
-            .card h2 {
-                font-size: 1.2em;
-                margin-bottom: 15px;
-            }
-
-            .athan-file-group {
-                flex-direction: column;
-                gap: 10px;
-                align-items: stretch;
-                padding: 10px;
-            }
-
-            .athan-file-group input,
-            .athan-file-group select {
-                margin: 0;
-                font-size: 16px;
-            }
-
-            .upload-container {
-                flex-direction: column;
-                align-items: stretch;
-                gap: 8px;
-            }
-
-            .youtube-inputs {
-                gap: 10px;
-            }
-
-            .audio-file-item {
-                flex-direction: column;
-                align-items: stretch;
-                gap: 10px;
-                padding: 10px;
-            }
-
-            .audio-file-actions {
-                justify-content: center;
-            }
-
-            .form-group input,
-            .form-group select {
-                font-size: 16px;
+        /* ===== ACCESSIBILITY ===== */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
             }
         }
 
-        @media (max-width: 480px) {
-            body {
-                padding: 2px;
-            }
-
-            .container {
-                padding: 10px;
-                margin: 0;
-                border-radius: 8px;
-                max-width: calc(100% - 4px);
-            }
-
-            .main-grid {
-                gap: 10px;
-                grid-template-columns: 1fr;
-            }
-
-            .header h1 {
-                font-size: 1.8em;
-            }
-
-            .card {
-                padding: 12px;
-            }
-
-            .card h2 {
-                font-size: 1.1em;
-                margin-bottom: 12px;
-            }
-
-            .prayer-item {
-                padding: 12px;
-                margin: 8px 0;
-            }
-
-            .prayer-name {
-                font-size: 0.9em;
-            }
-
-            .prayer-time {
-                font-size: 1.1em;
-            }
-
-            .btn {
-                padding: 10px 16px;
-                font-size: 14px;
-            }
-
-            .form-group {
-                margin-bottom: 15px;
-            }
-
-            .location-grid {
-                gap: 10px;
-            }
-
-            .volume-control {
-                gap: 10px;
-            }
-        }
-
-        /* Custom scrollbar for webkit browsers */
-        ::-webkit-scrollbar {
-            width: 6px;
-        }
-
-        ::-webkit-scrollbar-track {
-            background: rgba(58, 58, 60, 0.6);
-            border-radius: 3px;
-        }
-
-        ::-webkit-scrollbar-thumb {
-            background: rgba(99, 99, 102, 0.8);
-            border-radius: 3px;
-        }
-
-        ::-webkit-scrollbar-thumb:hover {
-            background: rgba(120, 120, 128, 0.9);
-        }
+        /* ===== SCROLLBAR ===== */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(192, 192, 200, 0.15); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(192, 192, 200, 0.25); }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>🕌 Athan System</h1>
-            <p>Self-contained prayer time calculator with Google Home integration</p>
+    <div class="ambient-bg"></div>
+
+    <div class="app-shell">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo">
+                <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path
+                        d="M49 15 C14 16 5 59 31 78 C54 95 84 78 84 53 C62 71 29 44 49 15 Z"
+                        fill="none"
+                        stroke="url(#athan-gold)"
+                        stroke-width="6"
+                        stroke-linejoin="round"
+                        stroke-linecap="round"
+                    />
+                    <path
+                        d="M79 10 Q79 21 90 21 Q79 21 79 32 Q79 21 68 21 Q79 21 79 10 Z"
+                        fill="url(#athan-gold)"
+                    />
+                    <defs>
+                        <linearGradient id="athan-gold" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#B89029"/>
+                            <stop offset="45%" stop-color="#F4DB85"/>
+                            <stop offset="70%" stop-color="#D4AF37"/>
+                            <stop offset="100%" stop-color="#B89029"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+            </div>
+            <h1>Athan System</h1>
+            <p class="subtitle">Prayer time calculator with speaker integration</p>
+        </header>
+
+        <!-- Status Bar -->
+        <div class="status-bar glass" id="statusBar">
+            <span class="status-dot checking" id="statusDot"></span>
+            <span id="statusText">Checking connection...</span>
         </div>
 
-        <div class="main-grid">
-            <!-- Prayer Times Display -->
-            <div class="card prayer-times">
-                <h2>📅 Today's Prayer Times</h2>
-                <div id="prayerTimesList">
-                    {% for prayer, time in prayer_times.items() %}
-                    <div class="prayer-item">
-                        <div class="prayer-toggle">
-                            <div class="toggle-switch {% if settings.enabled_prayers.get(prayer.lower(), False) or settings.enabled_prayers.get(prayer.title(), False) %}active{% endif %}"
-                                 data-prayer="{{ prayer }}"></div>
-                            <span class="prayer-name">{{ prayer.title() }}</span>
-                        </div>
-                        <span class="prayer-time">{{ time }}</span>
-                    </div>
-                    {% endfor %}
-                </div>
+        <!-- Dashboard Grid -->
+        <div class="dashboard-grid">
 
-                <div class="control-buttons">
-                    <button class="btn success" onclick="playTestAthan()">🔊 Play Random Athan</button>
-                    <button class="btn secondary" onclick="refreshPrayerTimes()">🔄 Refresh Times</button>
+            <!-- Prayer Times Panel -->
+            <div class="panel glass prayer-panel">
+                <h2 class="panel-title"><span class="icon">&#128197;</span> Today's Prayer Times</h2>
+                <div class="prayer-list" id="prayerList">
+                    <div class="loading"><div class="spinner"></div></div>
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-success" onclick="playTestAthan()">&#128266; Play Test Athan</button>
+                    <button class="btn btn-ghost" onclick="refreshPrayerTimes()">&#128260; Refresh</button>
                 </div>
             </div>
 
-            <!-- Settings Panel -->
-            <div class="card">
-                <h2>⚙️ Location Settings</h2>
+            <!-- Location Settings Panel -->
+            <div class="panel glass settings-panel">
+                <h2 class="panel-title"><span class="icon">&#9881;</span> Location Settings</h2>
 
-                <h3 style="color: rgba(255, 255, 255, 0.95); margin-bottom: 15px; font-size: 1.1em;">📍 Location Method 1: City/State Lookup</h3>
-
-                <div class="location-grid">
+                <div class="section-title">City Lookup</div>
+                <div class="form-row">
                     <div class="form-group">
-                        <label>Country:</label>
-                        <input type="text" id="countryName" value="{{ settings.location.get('country', 'USA') }}"
-                               placeholder="e.g. USA, Canada, United Kingdom, Germany, etc.">
+                        <label class="form-label">Country</label>
+                        <input type="text" class="form-input" id="countryName" placeholder="e.g. USA">
                     </div>
                     <div class="form-group">
-                        <label>City:</label>
-                        <input type="text" id="cityName" value="{{ settings.location.get('city', '') }}"
-                               placeholder="e.g. New York">
+                        <label class="form-label">City</label>
+                        <input type="text" class="form-input" id="cityName" placeholder="e.g. New York">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">State / Province <span style="opacity:0.5">(optional)</span></label>
+                    <input type="text" class="form-input" id="stateName" placeholder="e.g. NY">
+                </div>
+
+                <button class="btn btn-primary" onclick="lookupCityCoordinates()">&#127760; Lookup Coordinates</button>
+                <span id="lookupStatus" style="margin-left: var(--space-sm); font-size: 0.8125rem; color: var(--text-secondary);"></span>
+
+                <div class="section-divider"></div>
+
+                <div class="section-title">Manual Coordinates</div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Latitude</label>
+                        <input type="number" step="0.000001" class="form-input" id="latitude" placeholder="40.7128">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Longitude</label>
+                        <input type="number" step="0.000001" class="form-input" id="longitude" placeholder="-74.0060">
                     </div>
                 </div>
 
                 <div class="form-group">
-                    <label>State/Province <span style="color: rgba(255, 255, 255, 0.6); font-size: 12px;">(optional, mainly for US/Canada)</span>:</label>
-                    <input type="text" id="stateName" value="{{ settings.location.get('state', '') }}"
-                           placeholder="e.g. NY, Ontario, California, etc.">
-                </div>
-
-                <div style="margin: 15px 0;">
-                    <button class="btn" onclick="lookupCityCoordinates()" style="background: linear-gradient(135deg, #4CAF50, #45a049); margin-right: 10px;">
-                        🌍 Lookup Coordinates
-                    </button>
-                    <span id="lookupStatus" style="color: rgba(255, 255, 255, 0.8); font-size: 14px;"></span>
-                </div>
-
-                <h3 style="color: rgba(255, 255, 255, 0.95); margin: 25px 0 15px 0; font-size: 1.1em;">🎯 Location Method 2: Manual Coordinates</h3>
-
-                <div class="location-grid">
-                    <div class="form-group">
-                        <label>Latitude:</label>
-                        <input type="number" id="latitude" step="0.000001"
-                               value="{{ settings.location.latitude }}" placeholder="40.7128">
-                    </div>
-                    <div class="form-group">
-                        <label>Longitude:</label>
-                        <input type="number" id="longitude" step="0.000001"
-                               value="{{ settings.location.longitude }}" placeholder="-74.0060">
-                    </div>
+                    <label class="form-label">Timezone</label>
+                    <select class="form-select" id="timezone"></select>
                 </div>
 
                 <div class="form-group">
-                    <label>Timezone:</label>
-                    <select id="timezone">
-                        {% for tz in timezones %}
-                        <option value="{{ tz }}" {% if tz == settings.timezone %}selected{% endif %}>
-                            {{ tz }}
-                        </option>
-                        {% endfor %}
-                    </select>
+                    <label class="form-label">Calculation Method</label>
+                    <select class="form-select" id="calculationMethod"></select>
                 </div>
 
-                <div class="form-group">
-                    <label>Calculation Method:</label>
-                    <select id="calculationMethod">
-                        {% for method in calculation_methods %}
-                        <option value="{{ method }}" {% if method == settings.get('calculation_method', 'ISNA') %}selected{% endif %}>
-                            {{ method.replace('_', ' ') }}
-                        </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <button class="btn" onclick="saveLocationSettings()">💾 Save Location</button>
+                <button class="btn btn-primary" onclick="saveLocationSettings()">&#128190; Save Location</button>
             </div>
 
-            <!-- Chromecast Settings -->
-            <div class="card">
-                <h2>🔊 Speaker Settings</h2>
+            <!-- Audio Files Panel -->
+            <div class="panel glass audio-panel">
+                <h2 class="panel-title"><span class="icon">&#127925;</span> Athan Audio</h2>
 
-                <div class="status-info">
-                    <span class="status-indicator" id="connectionStatus"></span>
-                    <span id="connectionText">Checking connection...</span>
+                <div class="section-title">Upload Audio File</div>
+                <div class="drop-zone" id="dropZone" onclick="document.getElementById('audioFileInput').click()">
+                    <div class="drop-zone-icon">&#128230;</div>
+                    <div class="drop-zone-text"><strong>Click to upload</strong> or drag and drop<br>MP3, WAV, M4A, AAC, OGG</div>
+                    <input type="file" id="audioFileInput" accept=".mp3,.wav,.m4a,.aac,.ogg" style="display:none">
                 </div>
+                <div id="selectedFileName" style="font-size:0.8125rem; color:var(--text-secondary); margin-bottom:var(--space-sm);"></div>
+                <button class="btn btn-success btn-sm" id="uploadBtn" onclick="uploadAudioFile()" disabled>Upload</button>
+                <div class="progress-container" id="uploadProgress">
+                    <div class="progress-bar"><div class="progress-fill" id="uploadProgressFill"></div></div>
+                    <div class="progress-text" id="uploadProgressText">Uploading...</div>
+                </div>
+
+                <div class="section-divider"></div>
+
+                <div class="section-title">Download from YouTube</div>
+                <div class="form-group">
+                    <input type="url" class="form-input" id="youtubeUrl" placeholder="YouTube URL">
+                </div>
+                <div class="form-group">
+                    <input type="text" class="form-input" id="youtubeFilename" placeholder="Filename (e.g. beautiful_athan)">
+                </div>
+                <button class="btn btn-primary btn-sm" onclick="downloadYouTubeAudio()" id="youtubeDownloadBtn">&#128229; Download Audio</button>
+                <div class="progress-container" id="youtubeProgress">
+                    <div class="progress-bar"><div class="progress-fill" id="youtubeProgressFill"></div></div>
+                    <div class="progress-text" id="youtubeProgressText">Downloading...</div>
+                </div>
+
+                <div class="section-divider"></div>
+
+                <div class="section-title">Select Audio per Prayer</div>
+                <div id="athanSelectors"></div>
+
+                <div class="section-divider"></div>
+
+                <div class="section-title">Manage Audio Files</div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-sm);">
+                    <span class="section-title" style="margin:0;">&#128456; Files</span>
+                    <button class="btn btn-ghost btn-sm" onclick="refreshAudioFiles()">&#128260; Refresh</button>
+                </div>
+                <div class="audio-list" id="audioFilesList">
+                    <div class="loading"><div class="spinner"></div></div>
+                </div>
+
+                <button class="btn btn-primary" style="margin-top:var(--space-md)" onclick="saveAthanSettings()">&#128190; Save Athan Files</button>
+            </div>
+
+            <!-- Speaker Panel -->
+            <div class="panel glass speaker-panel">
+                <h2 class="panel-title"><span class="icon">&#128266;</span> Speaker Settings</h2>
 
                 <div class="form-group">
-                    <label>Google Home/Chromecast Name:</label>
-                    <select id="castName">
-                        <option value="{{ settings.cast_name }}">{{ settings.cast_name }}</option>
-                        {% for cast in available_casts %}
-                        {% if cast != settings.cast_name %}
-                        <option value="{{ cast }}">{{ cast }}</option>
-                        {% endif %}
-                        {% endfor %}
-                    </select>
+                    <label class="form-label">Google Home / Chromecast</label>
+                    <select class="form-select" id="castName"></select>
                 </div>
+
+                <button class="btn btn-ghost btn-sm" onclick="refreshCasts()" style="margin-bottom:var(--space-md)">&#128260; Refresh Devices</button>
 
                 <div class="volume-control">
-                    <span>🔉</span>
-                    <input type="range" class="volume-slider" id="volumeSlider"
-                           min="0" max="100" value="50">
-                    <span>🔊</span>
-                    <span id="volumeValue">50%</span>
+                    <span>&#128263;</span>
+                    <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" value="{{ settings.athan_volume | default(50) }}">
+                    <span>&#128265;</span>
+                    <span class="volume-value" id="volumeValue">50%</span>
                 </div>
 
-                <div class="control-buttons">
-                    <button class="btn" onclick="testConnection()">🔗 Test Connection</button>
-                    <button class="btn secondary" onclick="refreshCasts()">🔄 Refresh Devices</button>
-                    <button class="btn" onclick="saveSpeakerSettings()">💾 Save Speaker</button>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="testConnection()">&#128279; Test Connection</button>
+                    <button class="btn btn-primary" onclick="saveSpeakerSettings()">&#128190; Save Speaker</button>
                 </div>
-            </div>
-
-            <!-- Athan Selection -->
-            <div class="card">
-                <h2>🎵 Athan Audio Selection</h2>
-
-                <div class="athan-selection">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px;">
-                        <p style="color: rgba(174, 174, 178, 0.9); margin: 0; flex: 1;">
-                            Select different athan audio files for each prayer time.
-                            Upload custom audio files or place them in the static/audio/ folder.
-                        </p>
-                        <button class="btn secondary" onclick="refreshAudioFiles()" style="margin-left: 15px; white-space: nowrap;">🔄 Refresh</button>
-                    </div>
-
-                    <!-- File Upload Section -->
-                    <div class="upload-section" style="margin-bottom: 20px;">
-                        <div class="upload-container">
-                            <input type="file" id="audioFileInput" accept=".mp3,.wav,.m4a,.aac,.ogg" style="display: none;">
-                            <button class="btn" onclick="document.getElementById('audioFileInput').click()">📁 Choose Audio File</button>
-                            <button class="btn success" onclick="uploadAudioFile()" id="uploadBtn" disabled>⬆️ Upload</button>
-                            <span id="selectedFileName" style="color: rgba(174, 174, 178, 0.9); margin-left: 12px;"></span>
-                        </div>
-                        <div class="upload-progress" id="uploadProgress" style="display: none;">
-                            <div class="progress-bar">
-                                <div class="progress-fill" id="progressFill"></div>
-                            </div>
-                            <span id="progressText">Uploading...</span>
-                        </div>
-                    </div>
-
-                    <!-- YouTube Download Section -->
-                    <div class="youtube-section" style="margin-bottom: 20px;">
-                        <h3 style="color: rgba(255, 255, 255, 0.95); margin-bottom: 15px; font-size: 1.2em;">📺 Download from YouTube</h3>
-                        <div class="youtube-container">
-                            <div class="youtube-inputs">
-                                <div class="form-group" style="margin-bottom: 12px;">
-                                    <input type="url" id="youtubeUrl" placeholder="Enter YouTube URL (e.g., https://youtube.com/watch?v=...)" style="width: 100%;">
-                                </div>
-                                <div class="form-group" style="margin-bottom: 12px;">
-                                    <input type="text" id="youtubeFilename" placeholder="Enter filename (e.g., beautiful_athan)" style="width: 100%;">
-                                </div>
-                            </div>
-                            <div class="youtube-buttons">
-                                <button class="btn" onclick="downloadYouTubeAudio()" id="youtubeDownloadBtn">📥 Download Audio</button>
-                            </div>
-                        </div>
-                        <div class="youtube-progress" id="youtubeProgress" style="display: none;">
-                            <div class="progress-bar">
-                                <div class="progress-fill" id="youtubeProgressFill"></div>
-                            </div>
-                            <span id="youtubeProgressText">Downloading...</span>
-                        </div>
-                    </div>
-
-                    {% for prayer in ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] %}
-                    <div class="athan-file-group">
-                        <label>{{ prayer.title() }} Athan:</label>
-                        <select id="athan_{{ prayer }}" class="athan-dropdown">
-                            <option value="">Select audio file...</option>
-                        </select>
-                        <button class="btn secondary" onclick="playAthanPreview('{{ prayer }}')">▶️</button>
-                    </div>
-                    {% endfor %}
-                </div>
-
-                <!-- Audio File Management Section -->
-                <div class="audio-management-section" style="margin-top: 25px; border-top: 1px solid rgba(99, 99, 102, 0.3); padding-top: 20px;">
-                    <h3 style="color: rgba(255, 255, 255, 0.95); margin-bottom: 15px; font-size: 1.2em;">🗂️ Manage Audio Files</h3>
-                    <div id="audioFilesList" style="margin-bottom: 15px;">
-                        <!-- Audio files will be loaded here -->
-                    </div>
-                </div>
-
-                <button class="btn" onclick="saveAthanSettings()">💾 Save Athan Files</button>
             </div>
         </div>
     </div>
 
     <!-- Notification -->
-    <div id="notification" class="notification"></div>
+    <div class="notification" id="notification"></div>
 
     <script>
-        // Global variables
+        // ===== GLOBAL STATE =====
         let currentSettings = {{ settings | tojson }};
+        let currentPrayerTimes = {};
 
-        // Initialize the app
-        document.addEventListener('DOMContentLoaded', function() {
-            initializeApp();
+        // ===== INITIALIZATION =====
+        document.addEventListener('DOMContentLoaded', () => {
+            populateTimezones();
+            populateCalculationMethods();
+            populateCastDropdown();
+            populateAthanSelectors();
+            initializeEventListeners();
+            testConnection();
+            loadPrayerTimes();
+            loadAudioFiles();
+            loadVolumeSetting();
+            prefillFormFields();
         });
 
-        function initializeApp() {
-            setupEventListeners();
-            testConnection();
-            updateVolumeDisplay();
-            loadAudioFiles();
-            setupFileUpload();
+        function populateTimezones() {
+            const sel = document.getElementById('timezone');
+            const timezones = {{ timezones | tojson }};
+            timezones.forEach(tz => {
+                const opt = document.createElement('option');
+                opt.value = tz;
+                opt.textContent = tz;
+                sel.appendChild(opt);
+            });
         }
 
-        function setupEventListeners() {
-            // Prayer toggle switches
-            document.querySelectorAll('.toggle-switch').forEach(toggle => {
-                toggle.addEventListener('click', function() {
-                    const prayer = this.dataset.prayer;
-                    const isActive = this.classList.contains('active');
+        function populateCalculationMethods() {
+            const sel = document.getElementById('calculationMethod');
+            const methods = {{ calculation_methods | tojson }};
+            methods.forEach(m => {
+                const opt = document.createElement('option');
+                opt.value = m;
+                opt.textContent = m.replace(/_/g, ' ');
+                sel.appendChild(opt);
+            });
+        }
 
-                    this.classList.toggle('active');
-                    currentSettings.enabled_prayers[prayer] = !isActive;
+        function populateCastDropdown() {
+            const sel = document.getElementById('castName');
+            const current = currentSettings.cast_name || '';
+            const opt0 = document.createElement('option');
+            opt0.value = current;
+            opt0.textContent = current || 'Select device...';
+            sel.appendChild(opt0);
+        }
 
+        function populateAthanSelectors() {
+            const container = document.getElementById('athanSelectors');
+            ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].forEach(prayer => {
+                const div = document.createElement('div');
+                div.className = 'athan-selector';
+                div.innerHTML = `
+                    <label>${prayer} Athan</label>
+                    <select id="athan_${prayer}">
+                        <option value="">Select...</option>
+                    </select>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function initializeEventListeners() {
+            // Prayer toggles
+            document.addEventListener('change', (e) => {
+                if (e.target.classList.contains('prayer-toggle-input')) {
+                    const prayer = e.target.dataset.prayer;
+                    currentSettings.enabled_prayers[prayer] = e.target.checked;
                     savePrayerSettings();
-                });
-            });
-
-            // Volume slider
-            const volumeSlider = document.getElementById('volumeSlider');
-            volumeSlider.addEventListener('input', function() {
-                updateVolumeDisplay();
-            });
-
-            volumeSlider.addEventListener('change', function() {
-                setVolume(this.value / 100);
-            });
-        }
-
-        function updateVolumeDisplay() {
-            const slider = document.getElementById('volumeSlider');
-            const display = document.getElementById('volumeValue');
-            display.textContent = slider.value + '%';
-        }
-
-        // Prayer time functions
-        function refreshPrayerTimes() {
-            fetch('/api/prayer-times')
-                .then(response => response.json())
-                .then(times => {
-                    updatePrayerTimesDisplay(times);
-                    showNotification('Prayer times refreshed!', 'success');
-                })
-                .catch(error => {
-                    console.error('Error refreshing prayer times:', error);
-                    showNotification('Failed to refresh prayer times', 'error');
-                });
-        }
-
-        function updatePrayerTimesDisplay(times) {
-            const container = document.getElementById('prayerTimesList');
-            container.innerHTML = '';
-
-            // Always display in chronological order
-            const prayerOrder = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
-
-            prayerOrder.forEach(prayer => {
-                if (times[prayer]) {
-                    const prayerItem = document.createElement('div');
-                    prayerItem.className = 'prayer-item';
-
-                    const isEnabled = currentSettings.enabled_prayers[prayer] || false;
-
-                    prayerItem.innerHTML = `
-                        <div class="prayer-toggle">
-                            <div class="toggle-switch ${isEnabled ? 'active' : ''}" data-prayer="${prayer}"></div>
-                            <span class="prayer-name">${prayer.charAt(0).toUpperCase() + prayer.slice(1)}</span>
-                        </div>
-                        <span class="prayer-time">${times[prayer]}</span>
-                    `;
-
-                    container.appendChild(prayerItem);
                 }
             });
 
-            // Reattach event listeners
-            setupEventListeners();
+            // Volume slider
+            const volSlider = document.getElementById('volumeSlider');
+            volSlider.addEventListener('input', updateVolumeDisplay);
+            volSlider.addEventListener('change', () => {
+                setVolume(volSlider.value / 100);
+                // Persist volume to settings so it is enforced on every playback
+                saveSettings({ athan_volume: parseInt(volSlider.value, 10) }, 'Volume saved');
+            });
+
+            // File input
+            document.getElementById('audioFileInput').addEventListener('change', handleFileSelect);
+
+            // Drag and drop
+            const dropZone = document.getElementById('dropZone');
+            dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                const file = e.dataTransfer.files[0];
+                if (file) {
+                    document.getElementById('audioFileInput').files = e.dataTransfer.files;
+                    handleFileSelect({ target: { files: [file] } });
+                }
+            });
         }
 
-        // Settings functions
+        function loadVolumeSetting() {
+            const vol = currentSettings.athan_volume ?? 50;
+            const volSlider = document.getElementById('volumeSlider');
+            volSlider.value = vol;
+            updateVolumeDisplay();
+        }
+
+        function prefillFormFields() {
+            const loc = currentSettings.location || {};
+            document.getElementById('countryName').value = loc.country || loc.city?.split(', ').pop() || '';
+            document.getElementById('cityName').value = loc.city || '';
+            document.getElementById('stateName').value = loc.state || '';
+            document.getElementById('latitude').value = loc.latitude || '';
+            document.getElementById('longitude').value = loc.longitude || '';
+            document.getElementById('timezone').value = currentSettings.timezone || 'UTC';
+            document.getElementById('calculationMethod').value = currentSettings.calculation_method || 'ISNA';
+            document.getElementById('castName').value = currentSettings.cast_name || '';
+        }
+
+        // ===== PRAYER TIMES =====
+        function loadPrayerTimes() {
+            fetch('/api/prayer-times')
+                .then(r => r.json())
+                .then(times => {
+                    currentPrayerTimes = times;
+                    renderPrayerTimes(times);
+                })
+                .catch(() => {
+                    document.getElementById('prayerList').innerHTML = '<div class="empty-state">Failed to load prayer times</div>';
+                });
+        }
+
+        function renderPrayerTimes(times) {
+            const container = document.getElementById('prayerList');
+            container.innerHTML = '';
+            const order = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+
+            order.forEach(prayer => {
+                if (!times[prayer]) return;
+                const enabled = currentSettings.enabled_prayers?.[prayer] ?? true;
+                const item = document.createElement('div');
+                item.className = 'prayer-item';
+                item.innerHTML = `
+                    <div class="prayer-info">
+                        <span class="prayer-name">${prayer}</span>
+                    </div>
+                    <span class="prayer-time">${times[prayer]}</span>
+                    <label class="toggle">
+                        <input type="checkbox" class="prayer-toggle-input" data-prayer="${prayer}" ${enabled ? 'checked' : ''}>
+                        <span class="toggle-track"></span>
+                    </label>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function refreshPrayerTimes() {
+            loadPrayerTimes();
+            showNotification('Prayer times refreshed', 'success');
+        }
+
+        // ===== SETTINGS =====
+        function saveSettings(data, message) {
+            fetch('/api/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            })
+            .then(r => r.json())
+            .then(result => {
+                if (result.success) {
+                    Object.assign(currentSettings, data);
+                    showNotification(message, 'success');
+                    if (data.location || data.timezone || data.calculation_method) loadPrayerTimes();
+                } else {
+                    showNotification(result.error || 'Save failed', 'error');
+                }
+            })
+            .catch(() => showNotification('Network error', 'error'));
+        }
+
         function saveLocationSettings() {
             const data = {
                 location: {
@@ -999,605 +1314,362 @@
                 timezone: document.getElementById('timezone').value,
                 calculation_method: document.getElementById('calculationMethod').value
             };
-
-            saveSettings(data, 'Location settings saved!');
+            saveSettings(data, 'Location saved');
         }
 
         function lookupCityCoordinates() {
-            const country = document.getElementById('countryName').value;
             const city = document.getElementById('cityName').value.trim();
             const state = document.getElementById('stateName').value.trim();
-            const statusElement = document.getElementById('lookupStatus');
+            const country = document.getElementById('countryName').value.trim();
+            const statusEl = document.getElementById('lookupStatus');
 
             if (!city) {
-                statusElement.textContent = '❌ Please enter a city name';
-                statusElement.style.color = 'rgba(255, 206, 84, 0.9)';
+                statusEl.textContent = 'Please enter a city';
+                statusEl.style.color = '#D4AF37';
                 return;
             }
 
-            statusElement.textContent = '🔍 Looking up coordinates and timezone...';
-            statusElement.style.color = 'rgba(255, 255, 255, 0.8)';
+            statusEl.textContent = 'Looking up...';
+            statusEl.style.color = 'var(--text-secondary)';
 
-            // Prepare the location string
-            let locationString = city;
-            if (state.trim()) {
-                locationString += `, ${state}`;
-            }
-            if (country.trim()) {
-                locationString += `, ${country}`;
-            }
+            let locationStr = city;
+            if (state) locationStr += `, ${state}`;
+            if (country) locationStr += `, ${country}`;
 
             fetch('/api/lookup-coordinates', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    location: locationString
-                })
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ location: locationStr })
             })
-            .then(response => response.json())
+            .then(r => r.json())
             .then(data => {
                 if (data.success) {
                     document.getElementById('latitude').value = data.latitude.toFixed(6);
                     document.getElementById('longitude').value = data.longitude.toFixed(6);
-
-                    // Update timezone if provided
-                    if (data.timezone) {
-                        const timezoneSelect = document.getElementById('timezone');
-                        const option = timezoneSelect.querySelector(`option[value="${data.timezone}"]`);
-                        if (option) {
-                            timezoneSelect.value = data.timezone;
-                            statusElement.textContent = `✅ Found: ${data.formatted_address} (Timezone: ${data.timezone})`;
-                        } else {
-                            statusElement.textContent = `✅ Found: ${data.formatted_address} (Timezone not available in list)`;
-                        }
-                    } else {
-                        statusElement.textContent = `✅ Found: ${data.formatted_address}`;
-                    }
-
-                    statusElement.style.color = 'rgba(76, 175, 80, 0.9)';
+                    if (data.timezone) document.getElementById('timezone').value = data.timezone;
+                    statusEl.textContent = 'Found!';
+                    statusEl.style.color = '#30D158';
                 } else {
-                    statusElement.textContent = `❌ ${data.error}`;
-                    statusElement.style.color = 'rgba(255, 206, 84, 0.9)';
+                    statusEl.textContent = data.error;
+                    statusEl.style.color = '#FF6B5A';
                 }
             })
-            .catch(error => {
-                statusElement.textContent = '❌ Network error occurred';
-                statusElement.style.color = 'rgba(255, 206, 84, 0.9)';
-                console.error('Error:', error);
+            .catch(() => {
+                statusEl.textContent = 'Network error';
+                statusEl.style.color = '#FF6B5A';
             });
         }
 
         function saveSpeakerSettings() {
-            const data = {
+            saveSettings({
                 cast_name: document.getElementById('castName').value
-            };
-
-            saveSettings(data, 'Speaker settings saved!');
-        }
-
-        function loadAudioFiles() {
-            fetch('/api/audio-files')
-                .then(response => response.json())
-                .then(data => {
-                    const audioFiles = data.audio_files;
-
-                    // Populate each prayer dropdown
-                    ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].forEach(prayer => {
-                        const dropdown = document.getElementById(`athan_${prayer}`);
-                        const currentValue = currentSettings.athan_files?.[prayer] || '';
-
-                        // Clear existing options
-                        dropdown.innerHTML = '<option value="">Select audio file...</option>';
-
-                        // Add random option if there are audio files
-                        if (audioFiles.length > 0) {
-                            const randomOption = document.createElement('option');
-                            randomOption.value = 'random';
-                            randomOption.textContent = '🎲 Random (from available files)';
-                            randomOption.style.fontWeight = 'bold';
-                            randomOption.style.color = '#FFD700';
-                            // Select random if it's the current value
-                            if (currentValue === 'random') {
-                                randomOption.selected = true;
-                            }
-                            dropdown.appendChild(randomOption);
-                        }
-
-                        // Add audio files as options
-                        audioFiles.forEach(file => {
-                            const option = document.createElement('option');
-                            option.value = file;
-                            option.textContent = file;
-
-                            // Select current value if it matches
-                            if (file === currentValue) {
-                                option.selected = true;
-                            }
-
-                            dropdown.appendChild(option);
-                        });
-
-                        // If current value exists but isn't in the available files and isn't "random", add it as "not found"
-                        if (currentValue && currentValue !== '' && currentValue !== 'random' && !audioFiles.includes(currentValue)) {
-                            const option = document.createElement('option');
-                            option.value = currentValue;
-                            option.textContent = currentValue + ' (not found)';
-                            option.selected = true;
-                            option.style.color = 'rgba(255, 206, 84, 0.9)'; // Warning color
-                            dropdown.appendChild(option);
-                        }
-                    });
-
-                    // Populate audio files management list
-                    populateAudioFilesList(audioFiles);
-
-                    // Show status message
-                    if (audioFiles.length === 0) {
-                        showNotification('No audio files found in static/audio/ directory', 'error');
-                    } else {
-                        console.log(`Loaded ${audioFiles.length} audio files:`, audioFiles);
-                    }
-                })
-                .catch(error => {
-                    console.error('Error loading audio files:', error);
-                    showNotification('Failed to load audio files', 'error');
-                });
-        }
-
-        function populateAudioFilesList(audioFiles) {
-            const container = document.getElementById('audioFilesList');
-
-            if (audioFiles.length === 0) {
-                container.innerHTML = '<p style="color: rgba(174, 174, 178, 0.9); font-style: italic;">No audio files available</p>';
-                return;
-            }
-
-            container.innerHTML = '';
-
-            audioFiles.forEach(filename => {
-                const fileItem = document.createElement('div');
-                fileItem.className = 'audio-file-item';
-                fileItem.innerHTML = `
-                    <span class="audio-file-name">${filename}</span>
-                    <div class="audio-file-actions">
-                        <button class="btn secondary small" onclick="playAudioFile('${filename}')" title="Play audio file">▶️</button>
-                        <button class="btn danger small" onclick="deleteAudioFile('${filename}')" title="Delete audio file">🗑️</button>
-                    </div>
-                `;
-                container.appendChild(fileItem);
-            });
-        }
-
-        function refreshAudioFiles() {
-            showNotification('Refreshing audio files...', 'success');
-            loadAudioFiles();
+            }, 'Speaker saved');
         }
 
         function saveAthanSettings() {
             const athanFiles = {};
-            ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].forEach(prayer => {
-                athanFiles[prayer] = document.getElementById(`athan_${prayer}`).value;
+            ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].forEach(p => {
+                athanFiles[p] = document.getElementById(`athan_${p}`).value;
             });
-
-            const data = { athan_files: athanFiles };
-            saveSettings(data, 'Athan file settings saved!');
+            saveSettings({ athan_files: athanFiles }, 'Athan files saved');
         }
 
         function savePrayerSettings() {
-            const data = { enabled_prayers: currentSettings.enabled_prayers };
-            saveSettings(data, 'Prayer settings updated!');
+            saveSettings({ enabled_prayers: currentSettings.enabled_prayers }, 'Prayer settings updated');
         }
 
-        function saveSettings(data, successMessage) {
-            fetch('/api/settings', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            })
-            .then(response => response.json())
-            .then(result => {
-                if (result.success) {
-                    showNotification(successMessage, 'success');
-                    // Update current settings
-                    Object.assign(currentSettings, data);
-                    // Refresh prayer times after settings change
-                    setTimeout(refreshPrayerTimes, 1000);
-                } else {
-                    showNotification('Failed to save: ' + result.error, 'error');
-                }
-            })
-            .catch(error => {
-                console.error('Error saving settings:', error);
-                showNotification('Failed to save settings', 'error');
-            });
-        }
-
-        // Chromecast functions
+        // ===== CONNECTION =====
         function testConnection() {
-            fetch('/api/test-connection')
-                .then(response => response.json())
-                .then(result => {
-                    const statusElement = document.getElementById('connectionStatus');
-                    const textElement = document.getElementById('connectionText');
+            const dot = document.getElementById('statusDot');
+            const text = document.getElementById('statusText');
+            dot.className = 'status-dot checking';
+            text.textContent = 'Checking connection...';
 
+            fetch('/api/test-connection')
+                .then(r => r.json())
+                .then(result => {
                     if (result.success) {
-                        statusElement.className = 'status-indicator status-connected';
-                        textElement.textContent = `Connected to: ${result.cast_name}`;
+                        dot.className = 'status-dot connected';
+                        text.textContent = `Connected to ${result.cast_name}`;
                     } else {
-                        statusElement.className = 'status-indicator status-disconnected';
-                        textElement.textContent = 'Device not found - check name and network';
+                        dot.className = 'status-dot disconnected';
+                        text.textContent = 'Device not found';
                     }
                 })
-                .catch(error => {
-                    console.error('Connection test error:', error);
-                    document.getElementById('connectionStatus').className = 'status-indicator status-disconnected';
-                    document.getElementById('connectionText').textContent = 'Connection test failed';
+                .catch(() => {
+                    dot.className = 'status-dot disconnected';
+                    text.textContent = 'Connection failed';
                 });
         }
 
         function refreshCasts() {
             fetch('/api/available-casts')
-                .then(response => response.json())
+                .then(r => r.json())
                 .then(data => {
-                    const select = document.getElementById('castName');
-                    const currentValue = select.value;
-
-                    select.innerHTML = '';
-
-                    data.casts.forEach(cast => {
-                        const option = document.createElement('option');
-                        option.value = cast;
-                        option.textContent = cast;
-                        if (cast === currentValue) option.selected = true;
-                        select.appendChild(option);
-                    });
-
-                    showNotification(`Found ${data.casts.length} devices`, 'success');
+                    const sel = document.getElementById('castName');
+                    const current = sel.value;
+                    sel.innerHTML = '';
+                    if (data.casts.length === 0) {
+                        sel.innerHTML = '<option value="">No devices found</option>';
+                    } else {
+                        data.casts.forEach(c => {
+                            const opt = document.createElement('option');
+                            opt.value = c;
+                            opt.textContent = c;
+                            if (c === current) opt.selected = true;
+                            sel.appendChild(opt);
+                        });
+                    }
+                    showNotification(`Found ${data.casts.length} device(s)`, 'success');
                 })
-                .catch(error => {
-                    console.error('Error refreshing casts:', error);
-                    showNotification('Failed to refresh devices', 'error');
-                });
+                .catch(() => showNotification('Failed to refresh devices', 'error'));
         }
 
-        function setVolume(volume) {
+        function setVolume(vol) {
             fetch('/api/volume', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ volume: volume })
+                body: JSON.stringify({ volume: vol })
             })
-            .then(response => response.json())
+            .then(r => r.json())
             .then(result => {
-                if (result.success) {
-                    showNotification(`Volume set to ${Math.round(volume * 100)}%`, 'success');
-                } else {
-                    showNotification('Failed to set volume: ' + result.error, 'error');
-                }
+                if (result.success) showNotification(`Volume: ${Math.round(vol * 100)}%`, 'success');
             })
-            .catch(error => {
-                console.error('Error setting volume:', error);
-                showNotification('Failed to set volume', 'error');
-            });
+            .catch(() => {});
         }
 
-        // Athan playback functions
+        function updateVolumeDisplay() {
+            document.getElementById('volumeValue').textContent = document.getElementById('volumeSlider').value + '%';
+        }
+
+        // ===== ATHAN PLAYBACK =====
         function playTestAthan() {
             playAthan('default');
-        }
-
-        function playAthanPreview(prayer) {
-            playAthan(prayer);
         }
 
         function playAthan(prayer) {
             fetch('/api/play-athan', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ prayer: prayer })
+                body: JSON.stringify({ prayer })
             })
-            .then(response => response.json())
+            .then(r => r.json())
             .then(result => {
-                if (result.success) {
-                    showNotification(result.message, 'success');
-                } else {
-                    showNotification('Failed to play athan', 'error');
-                }
+                if (result.success) showNotification(result.message, 'success');
+                else showNotification('Failed to play athan', 'error');
             })
-            .catch(error => {
-                console.error('Error playing athan:', error);
-                showNotification('Failed to play athan', 'error');
-            });
+            .catch(() => showNotification('Network error', 'error'));
         }
 
-        // Utility functions
-        function showNotification(message, type) {
-            const notification = document.getElementById('notification');
-            notification.textContent = message;
-            notification.className = `notification ${type}`;
-            notification.style.display = 'block';
-
-            setTimeout(() => {
-                notification.style.display = 'none';
-            }, 3000);
-        }
-
-        // File upload functions
-        function setupFileUpload() {
-            const fileInput = document.getElementById('audioFileInput');
-            const uploadBtn = document.getElementById('uploadBtn');
-            const selectedFileName = document.getElementById('selectedFileName');
-
-            fileInput.addEventListener('change', function(e) {
-                const file = e.target.files[0];
-                if (file) {
-                    selectedFileName.textContent = file.name;
-                    uploadBtn.disabled = false;
-
-                    // Validate file type
-                    const allowedTypes = ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/mp4', 'audio/aac', 'audio/ogg'];
-                    const fileExtension = file.name.split('.').pop().toLowerCase();
-                    const allowedExtensions = ['mp3', 'wav', 'm4a', 'aac', 'ogg'];
-
-                    if (!allowedExtensions.includes(fileExtension)) {
-                        showNotification('Invalid file type. Please select MP3, WAV, M4A, AAC, or OGG files.', 'error');
-                        resetFileUpload();
-                        return;
-                    }
-
-                    // Validate file size (16MB max)
-                    if (file.size > 16 * 1024 * 1024) {
-                        showNotification('File too large. Maximum size is 16MB.', 'error');
-                        resetFileUpload();
-                        return;
-                    }
-                } else {
-                    resetFileUpload();
-                }
-            });
-        }
-
-        function resetFileUpload() {
-            document.getElementById('audioFileInput').value = '';
-            document.getElementById('selectedFileName').textContent = '';
-            document.getElementById('uploadBtn').disabled = true;
-            document.getElementById('uploadProgress').style.display = 'none';
-        }
-
-        function uploadAudioFile() {
-            const fileInput = document.getElementById('audioFileInput');
-            const file = fileInput.files[0];
-
-            if (!file) {
-                showNotification('Please select a file first', 'error');
-                return;
-            }
-
-            const formData = new FormData();
-            formData.append('audio_file', file);
-
-            // Show progress
-            const progressContainer = document.getElementById('uploadProgress');
-            const progressFill = document.getElementById('progressFill');
-            const progressText = document.getElementById('progressText');
-
-            progressContainer.style.display = 'block';
-            progressFill.style.width = '0%';
-            progressText.textContent = 'Uploading...';
-
-            // Disable upload button during upload
-            document.getElementById('uploadBtn').disabled = true;
-
-            // Create XMLHttpRequest for progress tracking
-            const xhr = new XMLHttpRequest();
-
-            xhr.upload.addEventListener('progress', function(e) {
-                if (e.lengthComputable) {
-                    const percentComplete = (e.loaded / e.total) * 100;
-                    progressFill.style.width = percentComplete + '%';
-                    progressText.textContent = `Uploading... ${Math.round(percentComplete)}%`;
-                }
-            });
-
-            xhr.addEventListener('load', function() {
-                if (xhr.status === 200) {
-                    const response = JSON.parse(xhr.responseText);
-                    if (response.success) {
-                        progressFill.style.width = '100%';
-                        progressText.textContent = 'Upload complete!';
-                        showNotification(response.message, 'success');
-
-                        // Reset upload interface after a delay
-                        setTimeout(() => {
-                            resetFileUpload();
-                            // Refresh audio files list
-                            loadAudioFiles();
-                        }, 2000);
-                    } else {
-                        showNotification(response.error, 'error');
-                        progressContainer.style.display = 'none';
-                        document.getElementById('uploadBtn').disabled = false;
-                    }
-                } else {
-                    showNotification('Upload failed. Please try again.', 'error');
-                    progressContainer.style.display = 'none';
-                    document.getElementById('uploadBtn').disabled = false;
-                }
-            });
-
-            xhr.addEventListener('error', function() {
-                showNotification('Upload failed. Please check your connection.', 'error');
-                progressContainer.style.display = 'none';
-                document.getElementById('uploadBtn').disabled = false;
-            });
-
-            xhr.open('POST', '/api/upload-audio');
-            xhr.send(formData);
-        }
-
-        // YouTube download functions
-        function downloadYouTubeAudio() {
-            const urlInput = document.getElementById('youtubeUrl');
-            const filenameInput = document.getElementById('youtubeFilename');
-            const downloadBtn = document.getElementById('youtubeDownloadBtn');
-
-            const url = urlInput.value.trim();
-            const filename = filenameInput.value.trim();
-
-            // Validate inputs
-            if (!url) {
-                showNotification('Please enter a YouTube URL', 'error');
-                return;
-            }
-
-            if (!filename) {
-                showNotification('Please enter a filename', 'error');
-                return;
-            }
-
-            // Basic YouTube URL validation
-            const youtubeRegex = /^(https?:\/\/)?(www\.)?(youtube|youtu|youtube-nocookie)\.(com|be)\/(watch\?v=|embed\/|v\/|.+\?v=)?([^&=%\?]{11})/;
-            if (!youtubeRegex.test(url)) {
-                showNotification('Please enter a valid YouTube URL', 'error');
-                return;
-            }
-
-            // Validate filename
-            if (filename.length > 100) {
-                showNotification('Filename too long (max 100 characters)', 'error');
-                return;
-            }
-
-            const invalidChars = /[<>:"\/\\|?*]/;
-            if (invalidChars.test(filename)) {
-                showNotification('Filename contains invalid characters', 'error');
-                return;
-            }
-
-            // Show progress
-            const progressContainer = document.getElementById('youtubeProgress');
-            const progressFill = document.getElementById('youtubeProgressFill');
-            const progressText = document.getElementById('youtubeProgressText');
-
-            progressContainer.style.display = 'block';
-            progressFill.style.width = '0%';
-            progressText.textContent = 'Downloading from YouTube...';
-
-            // Disable button during download
-            downloadBtn.disabled = true;
-
-            // Animate progress bar (since we don't get real progress from yt-dlp)
-            let progress = 0;
-            const progressInterval = setInterval(() => {
-                if (progress < 90) {
-                    progress += Math.random() * 10;
-                    progressFill.style.width = Math.min(progress, 90) + '%';
-                }
-            }, 500);
-
-            // Send request to backend
-            fetch('/api/download-youtube', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    url: url,
-                    filename: filename
+        // ===== AUDIO FILES =====
+        function loadAudioFiles() {
+            fetch('/api/audio-files')
+                .then(r => r.json())
+                .then(data => {
+                    renderAudioFiles(data.audio_files);
+                    updateAthanDropdowns(data.audio_files);
                 })
-            })
-            .then(response => response.json())
-            .then(data => {
-                clearInterval(progressInterval);
+                .catch(() => {
+                    document.getElementById('audioFilesList').innerHTML = '<div class="empty-state">Failed to load audio files</div>';
+                });
+        }
 
-                if (data.success) {
-                    progressFill.style.width = '100%';
-                    progressText.textContent = 'Download complete!';
-                    showNotification(data.message, 'success');
-
-                    // Clear inputs and reset after delay
-                    setTimeout(() => {
-                        urlInput.value = '';
-                        filenameInput.value = '';
-                        progressContainer.style.display = 'none';
-                        downloadBtn.disabled = false;
-                        // Refresh audio files list
-                        loadAudioFiles();
-                    }, 2000);
-                } else {
-                    progressContainer.style.display = 'none';
-                    downloadBtn.disabled = false;
-                    showNotification(data.error, 'error');
-                }
-            })
-            .catch(error => {
-                clearInterval(progressInterval);
-                console.error('Error downloading YouTube audio:', error);
-                progressContainer.style.display = 'none';
-                downloadBtn.disabled = false;
-                showNotification('Download failed. Please try again.', 'error');
+        function renderAudioFiles(files) {
+            const container = document.getElementById('audioFilesList');
+            if (files.length === 0) {
+                container.innerHTML = '<div class="empty-state">No audio files found</div>';
+                return;
+            }
+            container.innerHTML = '';
+            files.forEach(f => {
+                const item = document.createElement('div');
+                item.className = 'audio-item';
+                item.innerHTML = `
+                    <span class="audio-name" title="${f}">${f}</span>
+                    <div class="audio-actions">
+                        <button class="btn btn-ghost btn-sm" onclick="playAudioFile('${f}')">&#9654;</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteAudioFile('${f}')">&#128465;</button>
+                    </div>
+                `;
+                container.appendChild(item);
             });
         }
 
-        // Audio file deletion functions
-        function deleteAudioFile(filename) {
-            if (!filename) {
-                showNotification('No filename provided for deletion', 'error');
-                return;
-            }
+        function updateAthanDropdowns(files) {
+            ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].forEach(prayer => {
+                const sel = document.getElementById(`athan_${prayer}`);
+                const currentVal = currentSettings.athan_files?.[prayer] || '';
+                sel.innerHTML = '<option value="">Select...</option>';
 
-            // Confirm deletion
-            if (!confirm(`Are you sure you want to delete "${filename}"?\n\nThis action cannot be undone.`)) {
-                return;
-            }
-
-            fetch('/api/delete-audio', {
-                method: 'DELETE',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    filename: filename
-                })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showNotification(data.message, 'success');
-
-                    // Refresh audio files list
-                    loadAudioFiles();
-
-                    // If file was in use, also update the current settings
-                    if (data.was_in_use) {
-                        // Update currentSettings to reflect the changes
-                        data.prayers_affected.forEach(prayer => {
-                            if (currentSettings.athan_files) {
-                                currentSettings.athan_files[prayer] = '';
-                            }
-                        });
-                    }
-                } else {
-                    showNotification(data.error, 'error');
+                if (files.length > 0) {
+                    const randOpt = document.createElement('option');
+                    randOpt.value = 'random';
+                    randOpt.textContent = 'Random';
+                    if (currentVal === 'random') randOpt.selected = true;
+                    sel.appendChild(randOpt);
                 }
-            })
-            .catch(error => {
-                console.error('Error deleting audio file:', error);
-                showNotification('Failed to delete audio file', 'error');
+
+                files.forEach(f => {
+                    const opt = document.createElement('option');
+                    opt.value = f;
+                    opt.textContent = f;
+                    if (f === currentVal) opt.selected = true;
+                    sel.appendChild(opt);
+                });
             });
+        }
+
+        function refreshAudioFiles() {
+            loadAudioFiles();
+            showNotification('Audio files refreshed', 'success');
         }
 
         function playAudioFile(filename) {
-            // Create a temporary audio element to play the file
             const audio = new Audio(`/static/audio/${filename}`);
-            audio.volume = 0.5; // Set volume to 50%
-            audio.play().then(() => {
-                showNotification(`Playing: ${filename}`, 'success');
-            }).catch(error => {
-                console.error('Error playing audio file:', error);
-                showNotification('Failed to play audio file', 'error');
+            audio.volume = 0.5;
+            audio.play().then(() => showNotification(`Playing: ${filename}`, 'success'))
+                .catch(() => showNotification('Playback failed', 'error'));
+        }
+
+        function deleteAudioFile(filename) {
+            if (!confirm(`Delete "${filename}"?`)) return;
+            fetch('/api/delete-audio', {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filename })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    showNotification(data.message, 'success');
+                    loadAudioFiles();
+                } else {
+                    showNotification(data.error, 'error');
+                }
+            })
+            .catch(() => showNotification('Delete failed', 'error'));
+        }
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            document.getElementById('selectedFileName').textContent = file.name;
+            document.getElementById('uploadBtn').disabled = false;
+        }
+
+        function uploadAudioFile() {
+            const file = document.getElementById('audioFileInput').files[0];
+            if (!file) return;
+
+            const progress = document.getElementById('uploadProgress');
+            const fill = document.getElementById('uploadProgressFill');
+            const text = document.getElementById('uploadProgressText');
+            progress.classList.add('visible');
+            fill.style.width = '0%';
+            text.textContent = 'Uploading...';
+
+            const xhr = new XMLHttpRequest();
+            xhr.upload.addEventListener('progress', (e) => {
+                if (e.lengthComputable) {
+                    fill.style.width = (e.loaded / e.total * 100) + '%';
+                    text.textContent = `Uploading... ${Math.round(e.loaded / e.total * 100)}%`;
+                }
             });
+            xhr.addEventListener('load', () => {
+                if (xhr.status === 200) {
+                    const resp = JSON.parse(xhr.responseText);
+                    fill.style.width = '100%';
+                    text.textContent = 'Complete!';
+                    showNotification(resp.message, 'success');
+                    setTimeout(() => {
+                        progress.classList.remove('visible');
+                        document.getElementById('audioFileInput').value = '';
+                        document.getElementById('selectedFileName').textContent = '';
+                        document.getElementById('uploadBtn').disabled = true;
+                        loadAudioFiles();
+                    }, 2000);
+                } else {
+                    showNotification('Upload failed', 'error');
+                    progress.classList.remove('visible');
+                    document.getElementById('uploadBtn').disabled = false;
+                }
+            });
+            xhr.addEventListener('error', () => {
+                showNotification('Upload failed', 'error');
+                progress.classList.remove('visible');
+                document.getElementById('uploadBtn').disabled = false;
+            });
+            xhr.open('POST', '/api/upload-audio');
+            const fd = new FormData();
+            fd.append('audio_file', file);
+            xhr.send(fd);
+        }
+
+        function downloadYouTubeAudio() {
+            const url = document.getElementById('youtubeUrl').value.trim();
+            const filename = document.getElementById('youtubeFilename').value.trim();
+            const btn = document.getElementById('youtubeDownloadBtn');
+            const progress = document.getElementById('youtubeProgress');
+            const fill = document.getElementById('youtubeProgressFill');
+            const text = document.getElementById('youtubeProgressText');
+
+            if (!url || !filename) {
+                showNotification('Enter URL and filename', 'error');
+                return;
+            }
+
+            progress.classList.add('visible');
+            fill.style.width = '0%';
+            text.textContent = 'Downloading...';
+            btn.disabled = true;
+
+            let p = 0;
+            const interval = setInterval(() => {
+                if (p < 85) { p += Math.random() * 8; fill.style.width = Math.min(p, 85) + '%'; }
+            }, 500);
+
+            fetch('/api/download-youtube', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url, filename })
+            })
+            .then(r => r.json())
+            .then(data => {
+                clearInterval(interval);
+                if (data.success) {
+                    fill.style.width = '100%';
+                    text.textContent = 'Complete!';
+                    showNotification(data.message, 'success');
+                    setTimeout(() => {
+                        progress.classList.remove('visible');
+                        document.getElementById('youtubeUrl').value = '';
+                        document.getElementById('youtubeFilename').value = '';
+                        btn.disabled = false;
+                        loadAudioFiles();
+                    }, 2000);
+                } else {
+                    showNotification(data.error, 'error');
+                    btn.disabled = false;
+                }
+            })
+            .catch(() => {
+                clearInterval(interval);
+                showNotification('Download failed', 'error');
+                btn.disabled = false;
+            });
+        }
+
+        // ===== NOTIFICATIONS =====
+        let notifTimeout;
+        function showNotification(message, type) {
+            const el = document.getElementById('notification');
+            el.textContent = message;
+            el.className = `notification ${type}`;
+            clearTimeout(notifTimeout);
+            requestAnimationFrame(() => {
+                el.classList.add('show');
+            });
+            notifTimeout = setTimeout(() => el.classList.remove('show'), 3000);
         }
 
         // Auto-refresh prayer times every hour
