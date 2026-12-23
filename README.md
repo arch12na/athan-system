@@ -207,7 +207,7 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and the [Co
 
 ## 📄 License
 
-License to be confirmed by the maintainer. (Historical project documents reference the MIT License; no `LICENSE` file ships with any version yet.)
+This project is licensed under the **MIT License** — see [LICENSE](LICENSE).
 
 ## 🙏 Acknowledgments
 
