@@ -84,9 +84,11 @@ install_prerequisites() {
     apt-get install -y python3 python3-venv ffmpeg curl
 }
 
-# Validate the detected python3 is 3.9-3.12 inclusive.
-# psutil 5.9.8 (a pinned requirement) has no wheels for Python > 3.12, so
-# newer interpreters cannot install the dependency set.
+# Validate the detected python3 is 3.10-3.12 inclusive.
+# Lower bound: yt-dlp (a pinned requirement) needs Python >= 3.10; the
+# requirements.txt markers install the newest compatible release per version.
+# Upper bound: psutil 5.9.8 (a pinned requirement) has no wheels for
+# Python > 3.12, so newer interpreters cannot install the dependency set.
 check_python_version() {
     if ! command -v python3 >/dev/null 2>&1; then
         die "python3 not found after installing prerequisites. This should not happen on Debian-based systems."
@@ -97,10 +99,10 @@ check_python_version() {
     minor="${version#*.}"
     minor="${minor%%.*}"
     if [[ "$major" != "3" ]] || [[ -z "$minor" ]]; then
-        die "Could not parse python3 version (got '${version}'). Python 3.9-3.12 is required."
+        die "Could not parse python3 version (got '${version}'). Python 3.10-3.12 is required."
     fi
-    if (( minor < 9 || minor > 12 )); then
-        die "Python ${version} is outside the supported range 3.9-3.12 (pinned dependency psutil==5.9.8 has no wheels for newer Pythons). Install python3.11 or python3.12 (e.g. from deadsnakes on Ubuntu) and re-run, or use the Docker deployment instead."
+    if (( minor < 10 || minor > 12 )); then
+        die "Python ${version} is outside the supported range 3.10-3.12 (pinned dependencies need Python 3.10+; psutil==5.9.8 has no wheels for newer Pythons). Install python3.11 or python3.12 (e.g. from deadsnakes on Ubuntu) and re-run, or use the Docker deployment instead."
     fi
     log "Python ${version} is supported."
 }

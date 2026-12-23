@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/arch12na/athan-system/actions/workflows/ci.yml/badge.svg)](https://github.com/arch12na/athan-system/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/arch12na/athan-system)](https://github.com/arch12na/athan-system/releases)
-[![Python 3.9–3.12](https://img.shields.io/badge/python-3.9%20--%203.12-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.10–3.12](https://img.shields.io/badge/python-3.10%20--%203.12-blue.svg)](https://www.python.org/downloads/)
 [![Docker](https://img.shields.io/badge/docker-ready-blue.svg)](docs/docker.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -81,8 +81,8 @@ accounts.
   works on Docker-capable systems including Raspberry Pi OS).
 - **Docker method:** Docker Engine with the Compose plugin
   ([official installation instructions](https://docs.docker.com/engine/install/)).
-- **Native method:** Ubuntu 20.04+/Debian 11+/Raspberry Pi OS (Bookworm),
-  Python **3.9–3.12**, and `ffmpeg` (only needed for YouTube downloads).
+- **Native method:** Ubuntu 22.04+/Debian 12+/Raspberry Pi OS (Bookworm),
+  Python **3.10–3.12**, and `ffmpeg` (only needed for YouTube downloads).
   Python 3.13+ is not supported yet (a pinned dependency has no wheels for
   it).
 - **Network:** the server and your Chromecast/Google Home devices must be on
@@ -161,7 +161,7 @@ network settings.
 <details>
 <summary><b>Manual installation (every step, for those who prefer not to run the installer)</b></summary>
 
-Requires Python 3.9–3.12 (`python3 -V`; on newer Ubuntu releases install
+Requires Python 3.10–3.12 (`python3 -V`; on newer Ubuntu releases install
 `python3.11` or `python3.12` first, e.g. from deadsnakes, and use it below).
 These commands mirror exactly what `scripts/install.sh` does:
 

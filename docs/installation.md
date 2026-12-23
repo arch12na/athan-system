@@ -28,7 +28,7 @@ see [troubleshooting.md](troubleshooting.md).
 
 Either way the requirements are the same: a Chromecast or Google Home speaker (or speaker
 group) on the **same LAN** as the server; network access for Chromecast discovery
-(mDNS/SSDP); Python **3.9–3.12** (native install — the Docker image uses 3.11); and
+(mDNS/SSDP); Python **3.10–3.12** (native install — the Docker image uses 3.11); and
 `ffmpeg` **only if** you want the built-in YouTube download feature (see the disclaimer in
 [faq.md](faq.md)).
 

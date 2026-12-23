@@ -23,7 +23,7 @@ A maintenance, repository-cleanup, portability and reliability release.
   `scripts/athan-system.service` systemd unit template, and `scripts/README.md`.
   Installs under `/opt/athan-system` with persistent data in
   `/var/lib/athan-system` and configuration in `/etc/athan-system`, run as a
-  dedicated unprivileged `athan-system` service account on Python 3.9–3.12.
+  dedicated unprivileged `athan-system` service account on Python 3.10–3.12.
 - **Backward-compatible data migration:** `scripts/migrate.py` (stdlib-only) moves
   v1.3.0/v1.3.1 (and older) settings, audio and logs into the unified data
   directory, with `--dry-run`, automatic backups, idempotent reruns, conflict
@@ -42,6 +42,9 @@ A maintenance, repository-cleanup, portability and reliability release.
   creates automatically at startup. Docker Compose now uses a single bind mount
   (`./data:/app/data`) instead of version-suffixed mounts.
 - Audio files are served from `/audio/<file>` (was `/static/audio/<file>`).
+- Native installation now requires Python 3.10–3.12 (was 3.9–3.12): Python 3.9
+  systems (Debian 11, Raspberry Pi OS Bullseye) should use the Docker
+  deployment instead.
 - The application code layout, Dockerfile and compose file no longer carry
   version-suffixed paths or directory names.
 
@@ -54,6 +57,14 @@ A maintenance, repository-cleanup, portability and reliability release.
   computed prayer time instead of being truncated to the minute.
 - **Duplicate log prefixes:** health-monitor messages are no longer pre-formatted,
   removing doubled timestamps/labels in `health.log`, `athan.log` and stdout.
+- **Legacy settings regression:** prayer preferences saved with the old
+  capitalized keys (`"Fajr": false`) were silently overwritten by defaults on
+  load, re-enabling prayers the user had disabled; legacy keys are now
+  normalized before defaults are merged.
+- **Native install dependency resolution:** the pinned `yt-dlp==2026.12.6`
+  requires Python 3.11+, which made installation fail on Python 3.10 systems
+  (Ubuntu 22.04, Debian 12); environment markers now select the newest
+  compatible `yt-dlp` release per interpreter.
 - Historical documentation inconsistencies (duplicate changelog entries, stale
   version references) cleaned up; historical records preserved in
   `docs/historical-CHANGELOG-v1.3.1.md` and the tagged commits.

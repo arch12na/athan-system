@@ -9,7 +9,7 @@ executed with root privileges.
 | Script              | Purpose |
 |---------------------|---------|
 | `athan-system.service` | systemd unit template (installed to `/etc/systemd/system/`). Conservative hardening; mDNS/Chromecast discovery keeps working. |
-| `install.sh`        | Full installer: checks OS/arch/Python (3.9–3.12), installs prerequisites (python3, python3-venv, ffmpeg, curl), creates the `athan-system` service user, syncs code to `/opt`, builds the venv, writes config **only if absent**, enables + starts the service, health-checks `/api/health`, prints the dashboard URL. |
+| `install.sh`        | Full installer: checks OS/arch/Python (3.10–3.12), installs prerequisites (python3, python3-venv, ffmpeg, curl), creates the `athan-system` service user, syncs code to `/opt`, builds the venv, writes config **only if absent**, enables + starts the service, health-checks `/api/health`, prints the dashboard URL. |
 | `update.sh`         | Updater: checks out a tag (argument, else newest `v*` tag on origin), backs up data **and** code to `/var/backups/athan-system/`, stops the service, syncs code, refreshes the venv, restarts, health-checks — and **auto-rolls back** the code on any failure. Prints manual rollback commands on success. |
 | `uninstall.sh`      | Removes service, unit file and `/opt/athan-system`. **Preserves** data and config by default; `--purge-data` (plus typed `DELETE` confirmation or `--yes-i-know`) removes them too. `--remove-user` deletes the service account. |
 
@@ -51,7 +51,7 @@ Dashboard: `http://<host-ip>:62011/` (port configurable in the env file).
 
 ## Notes
 
-- **Python 3.9–3.12 is required**: the pinned `psutil==5.9.8` has no wheels
+- **Python 3.10–3.12 is required**: the pinned `psutil==5.9.8` has no wheels
   for newer interpreters. On newer systems install `python3.11`/`python3.12`
   or use Docker.
 - **Docker remains an equally supported alternative.** The repo's

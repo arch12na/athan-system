@@ -11,7 +11,7 @@ steps lives in the [README](../README.md#method-2-native-linux-install-no-docker
 | | Native | Docker |
 |---|---|---|
 | Best for | A dedicated Ubuntu/Debian machine or Raspberry Pi you want to run the app 24/7 | Anywhere you already run containers, or non-Debian distros |
-| Dependencies | Python 3.9–3.12 + ffmpeg from apt | Everything baked into the image |
+| Dependencies | Python 3.10–3.12 + ffmpeg from apt | Everything baked into the image |
 | Updates | `scripts/update.sh` (with backup + auto-rollback) | `git pull` + `docker compose up -d --build` |
 | Isolation | Runs as its own unprivileged user | Container filesystem isolation |
 
@@ -21,18 +21,22 @@ same data layout (`ATHAN_DATA_DIR` with `settings/`, `audio/`, `logs/` inside).
 ## Supported platforms
 
 **Targeted and verified:** Ubuntu Server/Desktop 22.04 and 24.04 (x86_64 and aarch64),
-Debian 11/12, and Raspberry Pi OS (Bookworm/Bullseye, 32- and 64-bit) — the installer
-checks for a Debian-based distro with apt and Python 3.9–3.12, and the CI pipeline
-exercises the full native install flow in a clean Debian container.
+Debian 12, and Raspberry Pi OS (Bookworm, 32- and 64-bit) — the installer
+checks for a Debian-based distro with apt and Python 3.10–3.12, and the CI pipeline
+exercises the full native install flow in a clean Ubuntu 22.04 container.
+
+**Not supported natively:** Debian 11 and Raspberry Pi OS Bullseye — they ship
+Python 3.9, which is below the supported range (and end-of-life upstream). Use the
+Docker deployment on those systems instead.
 
 **Expected to work, not tested:** other Debian derivatives with apt (Linux Mint, Kali,
 etc.) and ARM boards running compatible Raspberry Pi OS images. The installer will refuse
 unsupported distros explicitly rather than fail obscurely.
 
-**Known constraint:** Python **3.9–3.12**. The pinned `psutil==5.9.8` dependency has no
-wheels for Python 3.13+, so newer default interpreters (Ubuntu 25.x) are rejected by the
-installer with instructions — either install `python3.11`/`python3.12` (e.g. via
-deadsnakes) or use Docker.
+**Known constraint:** Python **3.10–3.12**. The pinned `psutil==5.9.8` dependency has no
+wheels for Python 3.13+, and the pinned `yt-dlp` release needs Python 3.10+, so
+interpreters outside that range are rejected by the installer with instructions —
+either install `python3.11`/`python3.12` (e.g. via deadsnakes) or use Docker.
 
 ## Directory layout
 
@@ -63,7 +67,7 @@ What the installer does, in order:
 
 1. Verifies root, a Debian-based distro (apt) and a supported CPU architecture.
 2. Installs prerequisites non-interactively: `python3`, `python3-venv`, `ffmpeg`, `curl`.
-3. Validates that `python3` is 3.9–3.12 (with actionable advice otherwise).
+3. Validates that `python3` is 3.10–3.12 (with actionable advice otherwise).
 4. Creates the system account `athan-system` (no login shell, no home directory).
 5. Syncs the application code to `/opt/athan-system` (excluding `.git`, docs, tests).
 6. Creates/refreshes `/opt/athan-system/.venv` and installs the pinned requirements with
