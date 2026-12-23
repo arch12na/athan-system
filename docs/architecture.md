@@ -5,12 +5,18 @@ single-page template. There is no database, no message queue and no build step f
 frontend — everything runs inside one Python process.
 
 ```
-athan_controller.py        # entire backend (v1.3.1: 1,882 lines)
-templates/index.html       # single-page web UI ("Midnight Gold Liquid Glass")
-static/                    # web assets + audio/ (uploaded & downloaded athan files)
-athan_settings.json        # all persistent state (JSON)
-logs/                      # athan.log, health.log (rotating)
+app/athan_controller.py    # entire backend (single file)
+app/templates/index.html   # single-page web UI ("Midnight Gold Liquid Glass")
+app/static/                # web assets (css/js)
+data/                      # persistent state, created on first startup:
+  settings/athan_settings.json   # all settings (JSON)
+  audio/                        # uploaded & downloaded athan files
+  logs/                         # athan.log, health.log (rotating)
 ```
+
+The data location is controlled by the `ATHAN_DATA_DIR` environment variable
+(project root `./data/` by default; `/var/lib/athan-system` for the native install,
+`./data` mounted into the container for Docker).
 
 ## Module responsibilities
 
@@ -18,7 +24,7 @@ Although it is one file, the controller is organized into clear sections:
 
 | Component | Responsibility |
 | --------- | -------------- |
-| Config block | Hardcoded paths (`SETTINGS_FILE`, `STATIC_DIR`, `AUDIO_DIR`), `PORT` env, `LOG_LEVEL`/`LOG_TO_FILE` env, audio limits (50 MB/file, 500 MB total), logging setup. All third-party imports are wrapped in try/ImportError stubs so the module stays importable without dependencies. |
+| Config block | Path setup (`DATA_DIR` from `ATHAN_DATA_DIR`, `SETTINGS_FILE`, `AUDIO_DIR`, `LOGS_DIR` under it), `PORT` env, `LOG_LEVEL`/`LOG_TO_FILE` env, audio limits (50 MB/file, 500 MB total), logging setup. All third-party imports are wrapped in try/ImportError stubs so the module stays importable without dependencies. |
 | `PrayerTimeCalculator` | Self-contained astronomical prayer-time math: Julian day, solar position/declination/equation of time, hour-angle method for sunrise/sunset (−0.8333°) and Fajr/Isha (per-method angles), Shafi Asr, Dhuhr = 12:00 solar-noon baseline corrected for longitude/equation of time (no safety margin), Maghrib = sunset + 3 min, polar fallbacks. No external prayer-time library. |
 | Settings persistence | Loads `athan_settings.json` at startup; `save_settings()` writes atomically (temp file + `os.replace`, with a bind-mount fallback) under `SETTINGS_LOCK`. |
 | Scheduler | APScheduler `BackgroundScheduler`; one job per enabled prayer per day, built from freshly calculated times; times are recalculated and re-scheduled daily. "Notification" means casting audio — there is no browser-push system. |
@@ -70,7 +76,7 @@ thread for prayer events.
   Browser ─────►| Flask routes ──► settings (SETTINGS_LOCK)         |
   (dashboard)   |     │                 │                           |
                 |     │                 ▼                           |
-                |     │        athan_settings.json  ◄── atomic save |
+                |     │      data/settings/athan_settings.json ◄ atomic save |
                 |     │                                             |
                 |     │   APScheduler ── prayer job ──► play_athan()|
                 |     │                                    │        |
@@ -81,7 +87,7 @@ thread for prayer events.
                 |     └────────────────────────► play_media(URL)    |
                 +----------------────────────────┬──────────────────+
                                                  │ HTTP fetch
-  static/audio/<file> ◄── app serves ────────────┤
+  data/audio/<file>   ◄── app serves ────────────┤
                                                  ▼
                                   Chromecast / Google Home speaker
 ```
@@ -89,7 +95,7 @@ thread for prayer events.
 1. The browser talks to the Flask API on port 62011.
 2. At each prayer time an APScheduler job calls `play_athan()`.
 3. The app finds the configured speaker group, enforces `athan_volume`, and tells the
-   speaker to fetch `http://<server-ip>:62011/static/audio/<file>` — **the speaker pulls
+   speaker to fetch `http://<server-ip>:62011/audio/<file>` — **the speaker pulls
    the audio from the server**, which is why the server must be reachable on the LAN at
    that port.
 4. Settings changes are persisted atomically to the JSON file.
@@ -126,4 +132,4 @@ arrives transitively with Flask.
 - [configuration.md](configuration.md) — settings schema reference
 - [troubleshooting.md](troubleshooting.md) — how these components fail in practice
 - [../README.md](../README.md) — project overview
-- [../CONTRIBUTING.md](../CONTRIBUTING.md) — how to propose changes
+- [../CONTRIBUTING.md](../.github/CONTRIBUTING.md) — how to propose changes

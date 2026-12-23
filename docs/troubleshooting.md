@@ -8,9 +8,10 @@ limits, and the built-in health monitor. For general setup questions see
 
 Start by checking the logs:
 
-- Docker: `docker compose logs -f`, plus `logs_v13/athan.log` and `logs_v13/health.log`
+- Docker: `docker compose logs -f`, plus `data/logs/athan.log` and `data/logs/health.log`
   on the host.
-- Bare-metal: `logs/athan.log` and `logs/health.log` next to the controller.
+- Bare-metal: `/var/lib/athan-system/logs/athan.log` and `/var/lib/athan-system/logs/health.log`,
+  plus `journalctl -u athan-system -n 100`.
 
 Live status is also available at `GET /api/health`.
 
@@ -54,7 +55,7 @@ The server does not push audio bytes to the speaker; it tells the speaker to fet
 over HTTP:
 
 ```
-http://<server-ip>:62011/static/audio/<file>
+http://<server-ip>:62011/audio/<file>
 ```
 
 If the speaker cannot reach that URL, playback stalls or fails silently. Check:
@@ -65,8 +66,9 @@ If the speaker cannot reach that URL, playback stalls or fails silently. Check:
    own machine.
 3. You did not change `PORT` without updating firewall rules; the audio URL always uses
    the configured port.
-4. The audio file exists in the audio directory (`static/audio/` in Docker, mounted from
-   `static_v13/audio/`) — "random" per-prayer selection fails when the directory is empty.
+4. The audio file exists in the data directory's `audio/` subfolder (`data/audio/` on the
+   host in Docker, `/var/lib/athan-system/audio/` natively) — "random" per-prayer
+   selection fails when the directory is empty.
 
 ## YouTube download fails (HTTP 403)
 
@@ -93,21 +95,19 @@ If it still fails:
 
 ## Upload rejected
 
-Uploads are validated against hard limits (v1.3.1):
+Uploads are validated against hard limits (v1.3.2):
 
 | Condition | Response |
 | --------- | -------- |
-| Request body larger than 16 MB | HTTP 413 from the framework, before the endpoint runs |
-| File larger than 50 MB | HTTP 400 "File too large" |
-| Upload would push the audio directory over 500 MB total | HTTP 413 |
+| Request body larger than 52 MB (50 MB file + multipart overhead) | HTTP 413 (JSON error), before the endpoint runs |
+| File larger than 50 MB after decoding | HTTP 400 "File too large" (the saved copy is removed) |
+| Upload would push the audio directory over 500 MB total | HTTP 413 "Audio storage full" (the saved copy is removed) |
 | Extension not in `mp3, wav, m4a, aac, ogg` | HTTP 400 "File type not allowed" |
 | File with the same name already exists | HTTP 400 "already exists" |
 
-> **Known inconsistency in v1.3.1:** the application sets a global Flask request-size
-> limit of 16 MB (`MAX_CONTENT_LENGTH`), so web uploads above 16 MB are rejected with a
-> 413 before the endpoint's own 50 MB per-file check can run. The effective web-upload
-> ceiling is therefore 16 MB; the 500 MB total and the 50 MB endpoint check still apply
-> to the YouTube-download path and to the health monitor.
+> In v1.3.1 a Flask request-size limit of 16 MB silently capped web uploads far below the
+> advertised 50 MB. v1.3.2 raises the request limit to 52 MB so a 50 MB file plus
+> multipart overhead fits, and both limit responses are JSON.
 
 Filenames are sanitized on upload. To fix a size rejection, delete old files from the
 audio library in the UI, or re-encode the file smaller.
@@ -115,11 +115,12 @@ audio library in the UI, or re-encode the file smaller.
 ## The app restarts itself (health monitor)
 
 A background health check runs every 5 minutes and can restart the application when a
-resource limit is exceeded. Look for entries in `logs/health.log`:
+resource limit is exceeded. Look for entries in `data/logs/health.log`
+(`./data/logs/health.log` in Docker, `/var/lib/athan-system/logs/health.log` natively):
 
 | Symptom in log | Cause | What to do |
 | -------------- | ----- | ---------- |
-| "Memory usage critical" | RSS over 500 MB | Unusual; restart is intentional. Report it with log excerpts (redacted) per [../CONTRIBUTING.md](../CONTRIBUTING.md). |
+| "Memory usage critical" | RSS over 500 MB | Unusual; restart is intentional. Report it with log excerpts (redacted) per [CONTRIBUTING.md](../.github/CONTRIBUTING.md). |
 | "Open files critical" | More than 900 file descriptors | Same as above. |
 | "Disk space warning/critical" | Root filesystem ≥90% used (warnings start at 80%) | Free disk space on the host. |
 | "Audio storage exceeded" | Audio directory over 500 MB | Delete audio files you no longer need. |
@@ -149,9 +150,24 @@ If a prayer never casts even though the time looks right: confirm its `enabled_p
 flag is on, that the job appears in `athan.log` ("Scheduled ..."), and that audio files
 exist for the selected prayers (including "random" selections).
 
+## Native (systemd) service problems
+
+| Symptom | What to check |
+| ------- | ------------- |
+| `systemctl status athan-system` shows the service failed | `journalctl -u athan-system -n 100` — the app prints a startup error (e.g. data directory not writable) |
+| Service starts then restarts repeatedly | Check the data directory is owned by `athan-system` (`sudo chown -R athan-system:athan-system /var/lib/athan-system`) and `PORT` in `/etc/athan-system/athan-system.env` is not already used by another service (`sudo ss -tlnp | grep 62011`) |
+| "Permission denied" in the log for settings, audio or logs | The `ATHAN_DATA_DIR` in the env file does not point at a directory writable by `athan-system` |
+| Dashboard unreachable from other devices | The host firewall is not allowing inbound TCP on the configured port from your LAN; verify with `curl http://<server-ip>:62011/api/health` from another machine |
+| Service works from `localhost` but Chromecast devices are not found | mDNS needs host-level network access — the native service runs on the host network; a VM/container without LAN access cannot discover cast devices |
+
+The installer leaves the service enabled after a failed health check so the log stays
+available for inspection. See [bare-metal.md](bare-metal.md) for the full native
+installation and layout reference.
+
 ## Next steps
 
 - [configuration.md](configuration.md) — settings reference
 - [docker.md](docker.md) — networking and mount details
+- [bare-metal.md](bare-metal.md) — native Linux installation in detail
 - [architecture.md](architecture.md) — how playback and scheduling work internally
 - [../SECURITY.md](../SECURITY.md) — reporting security issues privately
