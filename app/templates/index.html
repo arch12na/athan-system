@@ -1958,7 +1958,7 @@
         }
 
         function playAudioFile(filename) {
-            const audio = new Audio(`/static/audio/${filename}`);
+            const audio = new Audio(`/audio/${filename}`);
             audio.volume = 0.5;
             audio.play().then(() => showNotification(`Playing: ${filename}`, 'success'))
                 .catch(() => showNotification('Playback failed', 'error'));

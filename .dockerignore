@@ -1,7 +1,21 @@
-# Exclude virtual environments, logs, and test files
+# Exclude everything the image does not need (only app/ and requirements.txt ship)
+data
+docs
+tests
+scripts
+.github
+.git
+.gitignore
+.dockerignore
+README.md
+CHANGELOG.md
+LICENSE
+SECURITY.md
+.env.example
+
+# Virtual environments, caches, logs
 venv
-logs
-logs*
+.venv
 __pycache__
 *.pyc
 *.pyo
@@ -10,8 +24,8 @@ __pycache__
 *.egg-info
 .idea
 .vscode
-*.env
-.env*
+.cache
+.claude
 *.tmp
 *.log
 
@@ -19,6 +33,7 @@ __pycache__
 screenshots/
 CLAUDE.md
 *.pem
-.claude/
-.cache/
-.git
+*.key
+*.crt
+.env
+.env.*
