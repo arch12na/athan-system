@@ -1,0 +1,1151 @@
+#!/usr/bin/env python3
+
+import json
+import os
+import threading
+import socket
+import math
+from datetime import datetime, timedelta
+from flask import Flask, jsonify, request, render_template, send_from_directory
+from werkzeug.utils import secure_filename
+import pychromecast
+import pytz
+from apscheduler.schedulers.background import BackgroundScheduler
+import yt_dlp
+import re
+import ssl
+import subprocess
+
+# ===== CONFIG =====
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+SETTINGS_FILE = os.path.join(BASE_DIR, 'athan_settings.json')
+STATIC_DIR = os.path.join(BASE_DIR, 'static')
+TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
+AUDIO_DIR = os.path.join(STATIC_DIR, 'audio')
+PORT = 8080
+
+# File upload settings
+ALLOWED_EXTENSIONS = {'mp3', 'wav', 'm4a', 'aac', 'ogg'}
+MAX_FILE_SIZE = 16 * 1024 * 1024  # 16MB max file size
+
+# Create directories if they don't exist
+os.makedirs(STATIC_DIR, exist_ok=True)
+os.makedirs(TEMPLATES_DIR, exist_ok=True)
+os.makedirs(AUDIO_DIR, exist_ok=True)
+
+# ===== PRAYER TIME CALCULATIONS =====
+class PrayerTimeCalculator:
+    """Self-contained prayer time calculator using astronomical formulas"""
+
+    def __init__(self, calculation_method='ISNA'):
+        self.calculation_methods = {
+            'ISNA': {'fajr_angle': 15, 'isha_angle': 15},
+            'Muslim_World_League': {'fajr_angle': 18, 'isha_angle': 17},
+            'Egyptian': {'fajr_angle': 19.5, 'isha_angle': 17.5},
+            'Karachi': {'fajr_angle': 18, 'isha_angle': 18},
+            'Tehran': {'fajr_angle': 17.7, 'isha_angle': 14},
+            'Jafari': {'fajr_angle': 16, 'isha_angle': 14}
+        }
+        self.method = self.calculation_methods.get(calculation_method, self.calculation_methods['ISNA'])
+
+    def julian_day(self, year, month, day):
+        """Calculate Julian day number"""
+        if month <= 2:
+            year -= 1
+            month += 12
+        a = year // 100
+        b = 2 - a + a // 4
+        return int(365.25 * (year + 4716)) + int(30.6001 * (month + 1)) + day + b - 1524.5
+
+    def sun_position(self, jd):
+        """Calculate sun's position"""
+        n = jd - 2451545.0
+        L = (280.460 + 0.9856474 * n) % 360
+        g = math.radians((357.528 + 0.9856003 * n) % 360)
+        lambda_sun = math.radians(L + 1.915 * math.sin(g) + 0.020 * math.sin(2 * g))
+
+        # Sun's declination
+        declination = math.asin(math.sin(lambda_sun) * math.sin(math.radians(23.439)))
+
+        # Equation of time
+        alpha = math.atan2(math.cos(math.radians(23.439)) * math.sin(lambda_sun), math.cos(lambda_sun))
+        equation_time = 4 * (math.radians(L) - alpha) * 180 / math.pi
+
+        return declination, equation_time
+
+    def prayer_time_angle(self, angle, declination, latitude):
+        """Calculate hour angle for given elevation angle"""
+        lat_rad = math.radians(latitude)
+        angle_rad = math.radians(angle)
+
+        numerator = math.sin(angle_rad) - math.sin(declination) * math.sin(lat_rad)
+        denominator = math.cos(declination) * math.cos(lat_rad)
+
+        if abs(numerator / denominator) > 1:
+            return None  # No sunrise/sunset (polar regions)
+
+        return math.acos(numerator / denominator)
+
+    def calculate_prayer_times(self, date, latitude, longitude, timezone_offset=0):
+        """Calculate prayer times for given date and location"""
+        year, month, day = date
+        jd = self.julian_day(year, month, day)
+        declination, equation_time = self.sun_position(jd)
+
+        # Convert longitude to time zone
+        time_zone = longitude / 15.0
+
+        # Calculate prayer times
+        times = {}
+
+        # Sunrise and Sunset
+        sunrise_angle = self.prayer_time_angle(-0.8333, declination, latitude)
+        if sunrise_angle:
+            sunrise_time = 12 - sunrise_angle * 180 / (15 * math.pi)
+            sunset_time = 12 + sunrise_angle * 180 / (15 * math.pi)
+        else:
+            sunrise_time = sunset_time = 12  # Default for polar regions
+
+        # Fajr
+        fajr_angle = self.prayer_time_angle(-self.method['fajr_angle'], declination, latitude)
+        if fajr_angle:
+            times['fajr'] = 12 - fajr_angle * 180 / (15 * math.pi)
+        else:
+            times['fajr'] = sunrise_time - 1.5  # Fallback
+
+        # Sunrise
+        times['sunrise'] = sunrise_time
+
+        # Dhuhr (Solar noon)
+        times['dhuhr'] = 12
+
+        # Sunset
+        times['sunset'] = sunset_time
+
+        # Maghrib
+        times['maghrib'] = sunset_time + 3/60  # 3 minutes after sunset
+
+        # Asr calculation using precise astronomical method
+        lat_rad = math.radians(latitude)
+
+        # Step 1: Calculate solar declination angle and equation of time (already done above)
+
+        # Step 2: Calculate the sun's elevation angle at solar noon
+        # Solar elevation at noon = 90° - |latitude - declination|
+        solar_noon_elevation = math.pi/2 - abs(lat_rad - declination)
+
+        # Step 3: Calculate Asr shadow factor
+        # Standard Shafi method: shadow = object + shadow_at_noon
+        # shadow_at_noon = cot(solar_noon_elevation)
+        noon_shadow_cot = math.cos(solar_noon_elevation) / math.sin(solar_noon_elevation)
+
+        # Asr occurs when total shadow = 1 * object_height + noon_shadow
+        # This means: cot(asr_elevation) = 1 + cot(noon_elevation)
+        asr_shadow_cot = 1.0 + noon_shadow_cot
+
+        # Step 4: Calculate Asr solar elevation angle
+        if asr_shadow_cot > 0:
+            asr_elevation = math.atan(1.0 / asr_shadow_cot)
+
+            # Convert to solar altitude (angle above horizon)
+            asr_altitude_deg = math.degrees(asr_elevation)
+
+            # Step 5: Calculate hour angle using spherical trigonometry
+            # cos(hour_angle) = (sin(altitude) - sin(lat)*sin(dec)) / (cos(lat)*cos(dec))
+            sin_asr_alt = math.sin(asr_elevation)
+            sin_lat = math.sin(lat_rad)
+            cos_lat = math.cos(lat_rad)
+            sin_dec = math.sin(declination)
+            cos_dec = math.cos(declination)
+
+            denominator = cos_lat * cos_dec
+            if abs(denominator) > 1e-10:  # Avoid division by zero
+                cos_hour_angle = (sin_asr_alt - sin_lat * sin_dec) / denominator
+
+                # Ensure cos_hour_angle is within valid range [-1, 1]
+                cos_hour_angle = max(-1.0, min(1.0, cos_hour_angle))
+
+                hour_angle_rad = math.acos(cos_hour_angle)
+                hour_angle_deg = math.degrees(hour_angle_rad)
+
+                # Asr is in the afternoon, so add the hour angle to solar noon
+                times['asr'] = 12.0 + hour_angle_deg / 15.0
+            else:
+                times['asr'] = (times['dhuhr'] + times['maghrib']) / 2
+        else:
+            times['asr'] = (times['dhuhr'] + times['maghrib']) / 2
+
+        # Isha
+        isha_angle = self.prayer_time_angle(-self.method['isha_angle'], declination, latitude)
+        if isha_angle:
+            times['isha'] = 12 + isha_angle * 180 / (15 * math.pi)
+        else:
+            times['isha'] = times['maghrib'] + 1.5  # Fallback
+
+        # Apply longitude and timezone corrections
+        for prayer in times:
+            times[prayer] = times[prayer] - time_zone + timezone_offset - equation_time / 60
+
+            # Convert to 24-hour format and ensure valid range
+            times[prayer] = times[prayer] % 24
+            if times[prayer] < 0:
+                times[prayer] += 24
+
+        return times
+
+    def format_time(self, decimal_time):
+        """Convert decimal time to HH:MM format"""
+        hours = int(decimal_time)
+        minutes = int((decimal_time - hours) * 60)
+        return f"{hours:02d}:{minutes:02d}"
+
+# ===== SETTINGS =====
+def load_settings():
+    defaults = {
+        "enabled_prayers": {
+            "fajr": True,
+            "dhuhr": True,
+            "asr": True,
+            "maghrib": True,
+            "isha": True
+        },
+        "cast_name": "Athan Speaker Group",
+        "timezone": "America/New_York",
+        "location": {
+            "latitude": 40.7128,
+            "longitude": -74.0060,
+            "city": "New York, NY"
+        },
+        "calculation_method": "ISNA",
+        "athan_files": {
+            "fajr": "athan_fajr.mp3",
+            "dhuhr": "athan_dhuhr.mp3",
+            "asr": "athan_asr.mp3",
+            "maghrib": "athan_maghrib.mp3",
+            "isha": "athan_isha.mp3"
+        }
+    }
+
+    if os.path.exists(SETTINGS_FILE):
+        with open(SETTINGS_FILE, 'r') as f:
+            existing_settings = json.load(f)
+
+        # Merge existing settings with defaults
+        for key, value in defaults.items():
+            if key not in existing_settings:
+                existing_settings[key] = value
+            elif isinstance(value, dict) and isinstance(existing_settings[key], dict):
+                # Merge nested dictionaries
+                for nested_key, nested_value in value.items():
+                    if nested_key not in existing_settings[key]:
+                        existing_settings[key][nested_key] = nested_value
+
+        # Convert old prayer key format (Fajr -> fajr) if needed
+        if 'enabled_prayers' in existing_settings:
+            old_prayers = existing_settings['enabled_prayers'].copy()
+            existing_settings['enabled_prayers'] = {}
+            for prayer, enabled in old_prayers.items():
+                prayer_key = prayer.lower()
+                existing_settings['enabled_prayers'][prayer_key] = enabled
+
+        return existing_settings
+
+    return defaults
+
+def save_settings(settings):
+    with open(SETTINGS_FILE, 'w') as f:
+        json.dump(settings, f, indent=2)
+
+settings = load_settings()
+
+# ===== FLASK APP =====
+app = Flask(__name__, static_folder=STATIC_DIR, template_folder=TEMPLATES_DIR)
+
+# Security headers to reduce browser warnings
+@app.after_request
+def add_security_headers(response):
+    # Add security headers
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['X-XSS-Protection'] = '1; mode=block'
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+
+    # Content Security Policy for safer execution
+    csp = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; "
+        "connect-src 'self'; "
+        "media-src 'self'; "
+        "font-src 'self'"
+    )
+    response.headers['Content-Security-Policy'] = csp
+
+    return response
+app.config['MAX_CONTENT_LENGTH'] = MAX_FILE_SIZE
+
+# ===== UTILITIES =====
+def get_server_ip():
+    """Return the LAN IP of this server for Chromecast to fetch media."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("8.8.8.8", 80))
+        return s.getsockname()[0]
+    except:
+        return '127.0.0.1'
+    finally:
+        s.close()
+
+def get_cast():
+    """Discover and return the named Chromecast device."""
+    try:
+        chromecasts, _ = pychromecast.get_chromecasts()
+        cast = next((c for c in chromecasts if c.name == settings['cast_name']), None)
+        if cast:
+            cast.wait()
+        return cast
+    except Exception as e:
+        print(f"Error finding cast: {e}")
+        return None
+
+def get_available_casts():
+    """Get list of available Chromecast devices"""
+    try:
+        chromecasts, _ = pychromecast.get_chromecasts()
+        return [cast.name for cast in chromecasts]
+    except Exception as e:
+        print(f"Error getting available casts: {e}")
+        return []
+
+def allowed_file(filename):
+    """Check if file extension is allowed"""
+    return '.' in filename and \
+           filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+def is_valid_youtube_url(url):
+    """Check if URL is a valid YouTube URL"""
+    youtube_regex = re.compile(
+        r'(https?://)?(www\.)?(youtube|youtu|youtube-nocookie)\.(com|be)/'
+        r'(watch\?v=|embed/|v/|.+\?v=)?([^&=%\?]{11})'
+    )
+    return youtube_regex.match(url) is not None
+
+def download_youtube_audio(url, filename):
+    """Download audio from YouTube video"""
+    try:
+        # Ensure filename has .mp3 extension
+        if not filename.lower().endswith('.mp3'):
+            filename += '.mp3'
+
+        # Secure the filename
+        safe_filename = secure_filename(filename)
+        base_name = safe_filename.replace('.mp3', '')
+        output_path = os.path.join(AUDIO_DIR, safe_filename)
+
+        # Check if file already exists
+        if os.path.exists(output_path):
+            return False, f"File '{safe_filename}' already exists"
+
+        print(f"Downloading from URL: {url}")
+        print(f"Target output path: {output_path}")
+
+        # Configure yt-dlp options
+        ydl_opts = {
+            'format': 'bestaudio[ext=m4a]/bestaudio/best',
+            'outtmpl': os.path.join(AUDIO_DIR, f'{base_name}.%(ext)s'),
+            'postprocessors': [{
+                'key': 'FFmpegExtractAudio',
+                'preferredcodec': 'mp3',
+                'preferredquality': '192',
+            }],
+            'quiet': True,
+            'no_warnings': True,
+        }
+
+        # Try to find ffmpeg location using multiple methods (cross-platform)
+        ffmpeg_path = None
+
+        # Method 1: Try using PATH environment variable (works on Windows and Linux)
+        import shutil
+        ffmpeg_exe = shutil.which('ffmpeg')
+        if ffmpeg_exe:
+            ffmpeg_path = os.path.dirname(ffmpeg_exe)
+            print(f"Found ffmpeg in PATH at: {ffmpeg_path}")
+
+        # Method 2: Try common Windows locations
+        if not ffmpeg_path and os.name == 'nt':  # Windows
+            windows_locations = [
+                'C:\\ffmpeg\\bin\\ffmpeg.exe',
+                'C:\\Program Files\\ffmpeg\\bin\\ffmpeg.exe',
+                'C:\\Program Files (x86)\\ffmpeg\\bin\\ffmpeg.exe',
+                os.path.join(os.path.expanduser('~'), 'ffmpeg', 'bin', 'ffmpeg.exe')
+            ]
+            for location in windows_locations:
+                if os.path.exists(location):
+                    ffmpeg_path = os.path.dirname(location)
+                    print(f"Found ffmpeg at Windows location: {ffmpeg_path}")
+                    break
+
+        # Method 3: Try common Linux/Unix locations
+        if not ffmpeg_path and os.name != 'nt':  # Unix/Linux
+            unix_locations = ['/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/opt/homebrew/bin/ffmpeg']
+            for location in unix_locations:
+                if os.path.exists(location):
+                    ffmpeg_path = os.path.dirname(location)
+                    print(f"Found ffmpeg at Unix location: {ffmpeg_path}")
+                    break
+
+        # Method 4: Try using 'which' command (Unix/Linux) or 'where' (Windows)
+        if not ffmpeg_path:
+            try:
+                cmd = 'where' if os.name == 'nt' else 'which'
+                result = subprocess.run([cmd, 'ffmpeg'], capture_output=True, text=True)
+                if result.returncode == 0 and result.stdout.strip():
+                    ffmpeg_exe_path = result.stdout.strip().split('\n')[0]  # Take first result
+                    ffmpeg_path = os.path.dirname(ffmpeg_exe_path)
+                    print(f"Found ffmpeg using {cmd}: {ffmpeg_path}")
+            except:
+                pass
+
+        if ffmpeg_path:
+            ydl_opts['ffmpeg_location'] = ffmpeg_path
+            print(f"Using ffmpeg at: {ffmpeg_path}")
+        else:
+            print("Warning: ffmpeg not found. YouTube downloads may not work.")
+            print("Please install ffmpeg:")
+            if os.name == 'nt':
+                print("  Windows: Download from https://ffmpeg.org/download.html")
+                print("  Or use chocolatey: choco install ffmpeg")
+            else:
+                print("  Linux: sudo apt install ffmpeg")
+                print("  macOS: brew install ffmpeg")
+
+        # Download and convert the audio
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            # First, extract info to verify the video exists
+            info = ydl.extract_info(url, download=False)
+            video_title = info.get('title', 'Unknown')
+            print(f"Found video: {video_title}")
+
+            # Now download
+            ydl.download([url])
+
+        # Check if the file was created with the expected name
+        if os.path.exists(output_path):
+            print(f"Successfully downloaded: {safe_filename}")
+            return True, f"Successfully downloaded '{safe_filename}'"
+
+        # If exact filename not found, look for any mp3 files with the base name
+        found_files = []
+        for file in os.listdir(AUDIO_DIR):
+            if file.startswith(base_name) and file.endswith('.mp3'):
+                found_files.append(file)
+
+        if found_files:
+            # Rename the first found file to our desired name
+            found_file = found_files[0]
+            old_path = os.path.join(AUDIO_DIR, found_file)
+            os.rename(old_path, output_path)
+            print(f"Renamed {found_file} to {safe_filename}")
+            return True, f"Successfully downloaded and renamed to '{safe_filename}'"
+
+        return False, f"Download completed but output file not found: {safe_filename}"
+
+    except yt_dlp.utils.DownloadError as e:
+        error_msg = str(e)
+        print(f"yt-dlp download error: {error_msg}")
+        if "Video unavailable" in error_msg:
+            return False, "Video is unavailable or private"
+        elif "not available" in error_msg.lower():
+            return False, "Video is not available in your region"
+        else:
+            return False, f"Download error: {error_msg}"
+    except Exception as e:
+        print(f"Error downloading YouTube audio: {e}")
+        import traceback
+        traceback.print_exc()
+        return False, f"Download failed: {str(e)}"
+
+# ===== ATHAN PLAYBACK =====
+def play_athan(prayer_name=None):
+    """Play athan for specific prayer or default"""
+    cast = get_cast()
+    if not cast:
+        print(f"Cast '{settings['cast_name']}' not found.")
+        return False
+
+    try:
+        mc = cast.media_controller
+        server_ip = get_server_ip()
+
+        # Determine which audio file to play
+        if prayer_name and prayer_name.lower() in settings['athan_files']:
+            audio_file = settings['athan_files'][prayer_name.lower()]
+
+            # Handle random selection
+            if audio_file == 'random':
+                available_files = get_available_audio_files()
+                if available_files:
+                    import random
+                    audio_file = random.choice(available_files)
+                    print(f"Random selection: {audio_file}")
+                else:
+                    return False  # No files available
+        elif prayer_name == 'default' or not prayer_name:
+            # For test/default athan, play a random available file
+            available_files = get_available_audio_files()
+            if available_files:
+                import random
+                audio_file = random.choice(available_files)
+                print(f"Test athan - random selection: {audio_file}")
+            else:
+                print("No audio files available for test athan")
+                return False
+        else:
+            # Fallback for unknown prayer names
+            available_files = get_available_audio_files()
+            if available_files:
+                import random
+                audio_file = random.choice(available_files)
+                print(f"Fallback - random selection: {audio_file}")
+            else:
+                return False
+
+        media_url = f"http://{server_ip}:{PORT}/static/audio/{audio_file}"
+        print(f"Casting {prayer_name or 'Default'} Athan from URL: {media_url}")
+
+        mc.play_media(media_url, 'audio/mp3')
+        mc.block_until_active()
+        mc.play()
+
+        # Wait for audio to finish playing
+        import time
+        print(f"Starting playback of {prayer_name or 'Default'} Athan...")
+
+        # Give time for playback to start
+        time.sleep(3)
+
+        # Monitor playback with timeout to prevent infinite loops
+        max_wait = 300  # 5 minutes max
+        wait_time = 0
+
+        try:
+            while wait_time < max_wait:
+                mc.update_status()
+                current_state = mc.status.player_state
+                print(f"Player state: {current_state}")
+
+                if current_state in ['BUFFERING', 'PLAYING']:
+                    time.sleep(2)
+                    wait_time += 2
+                else:
+                    break
+
+        except Exception as e:
+            print(f"Error monitoring playback: {e}")
+
+        print(f"{prayer_name or 'Default'} Athan playback completed.")
+        return True
+
+    except Exception as e:
+        print(f"Error playing athan: {e}")
+        return False
+
+# ===== SCHEDULING =====
+calculator = PrayerTimeCalculator(settings.get('calculation_method', 'ISNA'))
+scheduler = BackgroundScheduler(timezone=pytz.timezone(settings['timezone']))
+
+def schedule_today_prayers():
+    """Schedule all prayers for today"""
+    # Remove existing prayer jobs
+    for job in scheduler.get_jobs():
+        if job.id.startswith('prayer_'):
+            scheduler.remove_job(job.id)
+
+    tz = pytz.timezone(settings['timezone'])
+    now = datetime.now(tz)
+    date_tuple = (now.year, now.month, now.day)
+
+    # Calculate timezone offset in hours
+    offset = now.utcoffset().total_seconds() / 3600 if now.utcoffset() else 0
+
+    # Calculate prayer times
+    times = calculator.calculate_prayer_times(
+        date_tuple,
+        settings['location']['latitude'],
+        settings['location']['longitude'],
+        offset
+    )
+
+    # Schedule enabled prayers
+    for prayer_name, decimal_time in times.items():
+        if prayer_name in ['sunrise', 'sunset']:  # Skip sunrise and sunset
+            continue
+
+        prayer_key = prayer_name.lower()
+        if not settings['enabled_prayers'].get(prayer_key, False):
+            continue
+
+        # Convert decimal time to datetime
+        hours = int(decimal_time)
+        minutes = int((decimal_time - hours) * 60)
+
+        run_time = tz.localize(datetime(now.year, now.month, now.day, hours, minutes))
+
+        # Only schedule if time hasn't passed today
+        if run_time > now:
+            job_id = f"prayer_{prayer_key}"
+            scheduler.add_job(
+                lambda pn=prayer_key: play_athan(pn),
+                'date',
+                run_date=run_time,
+                id=job_id
+            )
+            print(f"Scheduled {prayer_name.title()} at {run_time.strftime('%H:%M')}")
+
+def get_today_prayer_times():
+    """Get formatted prayer times for today in chronological order"""
+    tz = pytz.timezone(settings['timezone'])
+    now = datetime.now(tz)
+    date_tuple = (now.year, now.month, now.day)
+
+    offset = now.utcoffset().total_seconds() / 3600 if now.utcoffset() else 0
+
+    times = calculator.calculate_prayer_times(
+        date_tuple,
+        settings['location']['latitude'],
+        settings['location']['longitude'],
+        offset
+    )
+
+    # Always return prayers in chronological order
+    prayer_order = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']
+
+    # Use OrderedDict to maintain order
+    from collections import OrderedDict
+    formatted_times = OrderedDict()
+
+    for prayer in prayer_order:
+        if prayer in times:
+            formatted_times[prayer] = calculator.format_time(times[prayer])
+        else:
+            # Fallback time if calculation fails
+            formatted_times[prayer] = "00:00"
+
+    return formatted_times
+
+# ===== ROUTES =====
+@app.route('/')
+def index():
+    """Main dashboard"""
+    prayer_times = get_today_prayer_times()
+    available_casts = get_available_casts()
+    return render_template('index.html',
+                         settings=settings,
+                         prayer_times=prayer_times,
+                         available_casts=available_casts,
+                         timezones=sorted(pytz.common_timezones),
+                         calculation_methods=list(calculator.calculation_methods.keys()))
+
+@app.route('/api/settings', methods=['GET', 'POST'])
+def handle_settings():
+    """Get or update settings"""
+    if request.method == 'GET':
+        return jsonify(settings)
+
+    try:
+        data = request.json
+
+        # Update settings
+        if 'cast_name' in data:
+            settings['cast_name'] = data['cast_name']
+        if 'timezone' in data:
+            settings['timezone'] = data['timezone']
+        if 'location' in data:
+            settings['location'].update(data['location'])
+        if 'enabled_prayers' in data:
+            settings['enabled_prayers'].update(data['enabled_prayers'])
+        if 'calculation_method' in data:
+            settings['calculation_method'] = data['calculation_method']
+            global calculator
+            calculator = PrayerTimeCalculator(data['calculation_method'])
+        if 'athan_files' in data:
+            settings['athan_files'].update(data['athan_files'])
+
+        save_settings(settings)
+
+        # Reschedule prayers
+        schedule_today_prayers()
+
+        return jsonify({"success": True, "message": "Settings updated successfully"})
+
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+@app.route('/api/prayer-times')
+def api_prayer_times():
+    """Get current prayer times"""
+    return jsonify(get_today_prayer_times())
+
+@app.route('/api/play-athan', methods=['POST'])
+def api_play_athan():
+    """Play athan manually"""
+    data = request.json or {}
+    prayer_name = data.get('prayer', 'default')
+
+    def play_async():
+        success = play_athan(prayer_name)
+        print(f"Athan playback {'successful' if success else 'failed'}")
+
+    threading.Thread(target=play_async, daemon=True).start()
+    return jsonify({"success": True, "message": f"Playing {prayer_name} athan"})
+
+@app.route('/api/test-connection')
+def test_connection():
+    """Test Chromecast connection"""
+    cast = get_cast()
+    if cast:
+        return jsonify({"success": True, "cast_name": cast.name, "status": cast.status})
+    return jsonify({"success": False, "error": "Cast device not found"}), 404
+
+@app.route('/api/available-casts')
+def api_available_casts():
+    """Get available Chromecast devices"""
+    return jsonify({"casts": get_available_casts()})
+
+def get_timezone_for_coordinates(latitude, longitude):
+    """Get timezone for given coordinates using timezonefinder"""
+    try:
+        # Import timezonefinder for timezone detection
+        from timezonefinder import TimezoneFinder
+        tf = TimezoneFinder()
+        timezone = tf.timezone_at(lat=latitude, lng=longitude)
+        return timezone
+    except ImportError:
+        print("timezonefinder not available, trying alternative methods")
+        # Fallback: use a simple web API for timezone lookup
+        try:
+            import urllib.parse
+            import urllib.request
+            import json
+
+            # Use a free timezone API
+            url = f"http://worldtimeapi.org/api/timezone"
+            with urllib.request.urlopen(url, timeout=5) as response:
+                zones = json.loads(response.read().decode('utf-8'))
+
+            # Try to find closest timezone based on coordinates
+            # This is a simplified approach for common locations
+            if -125 <= longitude <= -66 and 25 <= latitude <= 49:  # Continental US
+                if longitude > -84:  # Eastern US
+                    return "America/New_York"
+                elif longitude > -101:  # Central US
+                    return "America/Chicago"
+                elif longitude > -115:  # Mountain US
+                    return "America/Denver"
+                else:  # Pacific US
+                    return "America/Los_Angeles"
+            elif 49 <= latitude <= 83 and -141 <= longitude <= -52:  # Canada
+                if longitude > -90:  # Eastern Canada
+                    return "America/Toronto"
+                elif longitude > -115:  # Central Canada
+                    return "America/Winnipeg"
+                else:  # Western Canada
+                    return "America/Vancouver"
+            elif -10 <= latitude <= 61 and -25 <= longitude <= 45:  # Europe
+                if longitude < 5:  # Western Europe
+                    return "Europe/London"
+                elif longitude < 15:  # Central Europe
+                    return "Europe/Berlin"
+                else:  # Eastern Europe
+                    return "Europe/Istanbul"
+            elif 10 <= latitude <= 40 and 25 <= longitude <= 75:  # Middle East/South Asia
+                if longitude < 40:  # Middle East
+                    return "Asia/Riyadh"
+                elif longitude < 55:  # Central Asia
+                    return "Asia/Dubai"
+                else:  # South Asia
+                    return "Asia/Karachi"
+            elif -35 <= latitude <= -10 and 110 <= longitude <= 155:  # Australia
+                if longitude < 130:  # Western Australia
+                    return "Australia/Perth"
+                elif longitude < 145:  # Central Australia
+                    return "Australia/Adelaide"
+                else:  # Eastern Australia
+                    return "Australia/Sydney"
+
+            return None  # Can't determine timezone
+        except Exception as e:
+            print(f"Timezone lookup error: {e}")
+            return None
+    except Exception as e:
+        print(f"Timezone detection error: {e}")
+        return None
+
+def get_available_audio_files():
+    """Get list of available audio files from static/audio directory"""
+    audio_files = []
+
+    if os.path.exists(AUDIO_DIR):
+        for file in os.listdir(AUDIO_DIR):
+            if file.lower().endswith(('.mp3', '.wav', '.m4a', '.aac', '.ogg')):
+                audio_files.append(file)
+
+    # Sort files alphabetically
+    audio_files.sort()
+    return audio_files
+
+@app.route('/api/audio-files')
+def api_audio_files():
+    """Get available audio files from static/audio directory"""
+    return jsonify({"audio_files": get_available_audio_files()})
+
+@app.route('/api/upload-audio', methods=['POST'])
+def upload_audio():
+    """Upload audio file to static/audio directory"""
+    try:
+        # Check if file is present in request
+        if 'audio_file' not in request.files:
+            return jsonify({"success": False, "error": "No file uploaded"}), 400
+
+        file = request.files['audio_file']
+
+        # Check if file was selected
+        if file.filename == '':
+            return jsonify({"success": False, "error": "No file selected"}), 400
+
+        # Check if file type is allowed
+        if not allowed_file(file.filename):
+            return jsonify({
+                "success": False,
+                "error": f"File type not allowed. Supported: {', '.join(ALLOWED_EXTENSIONS)}"
+            }), 400
+
+        # Secure the filename
+        filename = secure_filename(file.filename)
+
+        # Check if file already exists
+        file_path = os.path.join(AUDIO_DIR, filename)
+        if os.path.exists(file_path):
+            return jsonify({
+                "success": False,
+                "error": f"File '{filename}' already exists"
+            }), 400
+
+        # Save the file
+        file.save(file_path)
+
+        print(f"Audio file uploaded successfully: {filename}")
+
+        return jsonify({
+            "success": True,
+            "message": f"File '{filename}' uploaded successfully",
+            "filename": filename
+        })
+
+    except Exception as e:
+        print(f"Error uploading file: {e}")
+        return jsonify({
+            "success": False,
+            "error": f"Upload failed: {str(e)}"
+        }), 500
+
+@app.route('/api/lookup-coordinates', methods=['POST'])
+def lookup_coordinates():
+    """Lookup coordinates for a city/state"""
+    try:
+        data = request.json
+        location = data.get('location', '').strip()
+
+        if not location:
+            return jsonify({"success": False, "error": "Location is required"}), 400
+
+        # Use OpenStreetMap Nominatim API (free geocoding service)
+        import urllib.parse
+        import urllib.request
+        import json
+
+        # URL encode the location
+        encoded_location = urllib.parse.quote_plus(location)
+        url = f"https://nominatim.openstreetmap.org/search?q={encoded_location}&format=json&limit=1&addressdetails=1"
+
+        # Set headers to identify our application
+        headers = {
+            'User-Agent': 'Athan-System/1.0 (Prayer times application)'
+        }
+
+        # Make the request
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=10) as response:
+            result = json.loads(response.read().decode('utf-8'))
+
+        if result and len(result) > 0:
+            location_data = result[0]
+            latitude = float(location_data['lat'])
+            longitude = float(location_data['lon'])
+            formatted_address = location_data.get('display_name', location)
+
+            # Get timezone for the coordinates
+            timezone = get_timezone_for_coordinates(latitude, longitude)
+
+            print(f"Geocoding success: {location} -> {latitude}, {longitude}, timezone: {timezone}")
+            response_data = {
+                "success": True,
+                "latitude": latitude,
+                "longitude": longitude,
+                "formatted_address": formatted_address
+            }
+
+            if timezone:
+                response_data["timezone"] = timezone
+
+            return jsonify(response_data)
+        else:
+            return jsonify({
+                "success": False,
+                "error": "Location not found. Try a different city/state combination."
+            }), 404
+
+    except urllib.error.URLError as e:
+        print(f"Geocoding network error: {e}")
+        return jsonify({
+            "success": False,
+            "error": "Unable to connect to geocoding service. Please check your internet connection."
+        }), 500
+    except Exception as e:
+        print(f"Geocoding error: {e}")
+        return jsonify({
+            "success": False,
+            "error": "An error occurred while looking up the location. Please try again."
+        }), 500
+
+@app.route('/api/download-youtube', methods=['POST'])
+def download_youtube():
+    """Download audio from YouTube video"""
+    try:
+        data = request.json
+        url = data.get('url', '').strip()
+        filename = data.get('filename', '').strip()
+
+        # Validate inputs
+        if not url:
+            return jsonify({"success": False, "error": "YouTube URL is required"}), 400
+
+        if not filename:
+            return jsonify({"success": False, "error": "Filename is required"}), 400
+
+        # Validate YouTube URL
+        if not is_valid_youtube_url(url):
+            return jsonify({"success": False, "error": "Invalid YouTube URL"}), 400
+
+        # Validate filename
+        if len(filename) > 100:
+            return jsonify({"success": False, "error": "Filename too long (max 100 characters)"}), 400
+
+        # Check for invalid characters
+        invalid_chars = '<>:"/\\|?*'
+        if any(char in filename for char in invalid_chars):
+            return jsonify({"success": False, "error": "Filename contains invalid characters"}), 400
+
+        # Download the audio
+        success, message = download_youtube_audio(url, filename)
+
+        if success:
+            print(f"YouTube audio downloaded successfully: {filename}")
+            return jsonify({"success": True, "message": message, "filename": filename})
+        else:
+            return jsonify({"success": False, "error": message}), 400
+
+    except Exception as e:
+        print(f"Error in YouTube download endpoint: {e}")
+        return jsonify({"success": False, "error": f"Download failed: {str(e)}"}), 500
+
+@app.route('/favicon.ico')
+def favicon():
+    """Serve favicon"""
+    return send_from_directory(STATIC_DIR, 'athansystem.png', mimetype='image/png')
+
+@app.route('/api/volume', methods=['POST'])
+def set_volume():
+    """Set Chromecast volume"""
+    data = request.json or {}
+    vol = data.get('volume')
+
+    if vol is None or not (0 <= vol <= 1):
+        return jsonify({"success": False, "error": "Volume must be between 0 and 1"}), 400
+
+    cast = get_cast()
+    if not cast:
+        return jsonify({"success": False, "error": "Cast not found"}), 404
+
+    try:
+        cast.set_volume(float(vol))
+        return jsonify({"success": True, "volume": vol})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+@app.route('/api/delete-audio', methods=['DELETE'])
+def delete_audio():
+    """Delete audio file from static/audio directory"""
+    try:
+        data = request.json
+        filename = data.get('filename', '').strip()
+
+        # Validate filename
+        if not filename:
+            return jsonify({"success": False, "error": "Filename is required"}), 400
+
+        # Secure the filename to prevent directory traversal
+        filename = secure_filename(filename)
+
+        if not filename:
+            return jsonify({"success": False, "error": "Invalid filename"}), 400
+
+        # Check if file exists and is in the correct directory
+        file_path = os.path.join(AUDIO_DIR, filename)
+
+        if not os.path.exists(file_path):
+            return jsonify({"success": False, "error": f"File '{filename}' not found"}), 404
+
+        # Ensure the file is actually in the audio directory (security check)
+        if not os.path.abspath(file_path).startswith(os.path.abspath(AUDIO_DIR)):
+            return jsonify({"success": False, "error": "Invalid file path"}), 400
+
+        # Check if file is currently being used in settings
+        currently_used = []
+        for prayer, audio_file in settings.get('athan_files', {}).items():
+            if audio_file == filename:
+                currently_used.append(prayer)
+
+        # Delete the file
+        os.remove(file_path)
+
+        # If file was in use, update settings to remove references
+        if currently_used:
+            for prayer in currently_used:
+                settings['athan_files'][prayer] = ''
+            save_settings(settings)
+
+            print(f"Audio file deleted: {filename} (was used for: {', '.join(currently_used)})")
+            return jsonify({
+                "success": True,
+                "message": f"File '{filename}' deleted successfully. Removed from {', '.join(currently_used)} prayer(s).",
+                "was_in_use": True,
+                "prayers_affected": currently_used
+            })
+        else:
+            print(f"Audio file deleted: {filename}")
+            return jsonify({
+                "success": True,
+                "message": f"File '{filename}' deleted successfully",
+                "was_in_use": False
+            })
+
+    except Exception as e:
+        print(f"Error deleting audio file: {e}")
+        return jsonify({
+            "success": False,
+            "error": f"Delete failed: {str(e)}"
+        }), 500
+
+# ===== INITIALIZATION =====
+# Daily reschedule at 00:01
+scheduler.add_job(schedule_today_prayers, 'cron', hour=0, minute=1, id='reschedule')
+
+# Initial scheduling
+schedule_today_prayers()
+scheduler.start()
+
+def create_self_signed_cert():
+    """Create self-signed SSL certificate for HTTPS"""
+    cert_file = os.path.join(BASE_DIR, 'cert.pem')
+    key_file = os.path.join(BASE_DIR, 'key.pem')
+
+    # Check if certificates already exist
+    if os.path.exists(cert_file) and os.path.exists(key_file):
+        return cert_file, key_file
+
+    try:
+        print("🔐 Generating self-signed SSL certificate...")
+
+        # Get server IP for better certificate
+        server_ip = get_server_ip()
+
+        # Create a more comprehensive certificate with SAN (Subject Alternative Names)
+        config_file = os.path.join(BASE_DIR, 'openssl.conf')
+
+        # Create OpenSSL config file for SAN
+        config_content = f"""[req]
+distinguished_name = req_distinguished_name
+req_extensions = v3_req
+prompt = no
+
+[req_distinguished_name]
+C = US
+ST = Local
+L = Local
+O = Athan System
+CN = {server_ip}
+
+[v3_req]
+keyUsage = keyEncipherment, dataEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = @alt_names
+
+[alt_names]
+DNS.1 = localhost
+DNS.2 = athan.local
+DNS.3 = {server_ip}
+IP.1 = {server_ip}
+IP.2 = 127.0.0.1
+"""
+
+        with open(config_file, 'w') as f:
+            f.write(config_content)
+
+        # Generate certificate using OpenSSL with config file
+        cmd = [
+            'openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-keyout', key_file,
+            '-out', cert_file, '-days', '365', '-nodes', '-config', config_file,
+            '-extensions', 'v3_req'
+        ]
+
+        result = subprocess.run(cmd, check=True, capture_output=True, text=True)
+
+        # Clean up config file
+        os.remove(config_file)
+
+        print("✅ SSL certificate generated successfully")
+        return cert_file, key_file
+
+    except (subprocess.CalledProcessError, FileNotFoundError) as e:
+        print(f"⚠️  OpenSSL failed: {e}")
+        print("🔄 Falling back to HTTP-only mode...")
+
+        # Remove any partially created files
+        for file in [cert_file, key_file, os.path.join(BASE_DIR, 'openssl.conf')]:
+            if os.path.exists(file):
+                os.remove(file)
+
+        return None, None
+
+def setup_local_domain():
+    """Local domain setup disabled - using IP access only"""
+    return False
+
+def start_server():
+    """Start the Flask server with simple IP access"""
+    server_ip = get_server_ip()
+
+    # Always use HTTP only mode - no HTTPS or custom domains
+    print("=" * 50)
+    print(f"🚀 Starting Athan System on port {PORT}")
+    print("=" * 50)
+    print(f"📱 Access: {server_ip}:{PORT}")
+    print("=" * 50)
+
+    app.run(host='0.0.0.0', port=PORT, debug=False)
+
+if __name__ == '__main__':
+    start_server()

@@ -1,0 +1,215 @@
+=====================================================
+  ATHAN SYSTEM - WINDOWS INSTALLATION GUIDE
+=====================================================
+
+🕌 Welcome to the Athan System Windows Edition!
+
+This guide will help you set up the Islamic prayer time system
+on your Windows computer with Google Home integration.
+
+=====================================================
+PREREQUISITES
+=====================================================
+
+Before starting, make sure you have:
+
+1. ✅ Windows 10/11 (Windows 8.1+ should work)
+2. ✅ Python 3.8 or newer installed
+3. ✅ Google Home/Chromecast on your WiFi network
+4. ✅ Internet connection
+5. ✅ Administrator access to your computer
+
+=====================================================
+STEP 1: INSTALL PYTHON
+=====================================================
+
+If you don't have Python installed:
+
+1. Go to https://python.org/downloads
+2. Download Python 3.8 or newer
+3. Run the installer
+4. ⚠️ IMPORTANT: Check "Add Python to PATH" ⚠️
+5. Click "Install Now"
+6. Restart your computer
+
+To verify Python is installed:
+- Press Win+R, type "cmd", press Enter
+- Type: python --version
+- You should see something like "Python 3.11.0"
+
+=====================================================
+STEP 2: QUICK INSTALLATION
+=====================================================
+
+The easiest way to install:
+
+1. 📁 Extract this folder to a location like:
+   C:\AthanSystem\  or  C:\Users\YourName\AthanSystem\
+
+2. 🖱️ Right-click on "install.bat"
+
+3. 🔧 Select "Run as administrator"
+
+4. ⏳ Wait for installation to complete (2-5 minutes)
+
+5. ✅ Installation is complete when you see "Installation Complete!"
+
+=====================================================
+STEP 3: FIRST RUN
+=====================================================
+
+1. 🖱️ Double-click "start.bat"
+
+2. 🌐 Open your web browser and go to:
+   http://localhost:8080
+
+3. 📍 Configure your location:
+   - Enter your city, state, country
+   - Or enter latitude/longitude coordinates
+   - Select your timezone
+   - Choose calculation method
+
+4. 🔊 Set up your Google Home:
+   - Select your device from the dropdown
+   - Test the connection
+   - Adjust volume if needed
+
+5. 🎵 Add athan audio files:
+   - Upload MP3/WAV files
+   - Or download from YouTube
+   - Assign files to different prayers
+
+=====================================================
+ALTERNATIVE METHODS
+=====================================================
+
+Method 2: Manual Setup
+- Open Command Prompt as administrator
+- Navigate to the folder: cd C:\AthanSystem
+- Run: python -m venv venv
+- Run: venv\Scripts\activate
+- Run: pip install -r requirements.txt
+- Run: python athan_controller.py
+
+=====================================================
+AUTO-START SETUP (OPTIONAL)
+=====================================================
+
+To run automatically when Windows starts:
+
+1. 🖱️ Right-click "startup_task.bat"
+2. 🔧 Select "Run as administrator"
+3. ✅ Auto-start task will be created and started
+
+Management commands:
+- Remove auto-start: schtasks /delete /tn "AthanSystem" /f
+- Check status:      schtasks /query /tn "AthanSystem"
+- Manual start:      start.bat
+
+=====================================================
+DESKTOP SHORTCUTS (OPTIONAL)
+=====================================================
+
+For easy access:
+
+1. 🖱️ Double-click "create_shortcuts.bat"
+2. 🖥️ Shortcuts will appear on your desktop:
+   - "Athan System" - Start the application
+   - "Athan System Web" - Open web interface
+
+=====================================================
+NETWORK ACCESS
+=====================================================
+
+To access from other devices (phone, tablet):
+
+1. 🔍 Find your computer's IP address:
+   - Press Win+R, type "cmd", press Enter
+   - Type: ipconfig
+   - Look for "IPv4 Address" (e.g., 192.168.1.100)
+
+2. 📱 On your phone/tablet:
+   - Connect to the same WiFi network
+   - Open web browser
+   - Go to: http://192.168.1.100:8080
+   - (Replace with your actual IP address)
+
+=====================================================
+TROUBLESHOOTING
+=====================================================
+
+🚫 Problem: "Python not found"
+   ✅ Solution: Install Python with "Add to PATH" checked
+
+🚫 Problem: "Dependencies failed to install"
+   ✅ Solution: Check internet connection, run as administrator
+
+🚫 Problem: "Google Home not found"
+   ✅ Solution: Ensure same WiFi network, check device name
+
+🚫 Problem: "Port 8080 in use"
+   ✅ Solution: Close other programs, or edit PORT in athan_controller.py
+
+🚫 Problem: "YouTube downloads fail"
+   ✅ Solution: Install ffmpeg from https://ffmpeg.org/download.html
+
+🚫 Problem: "Audio not playing"
+   ✅ Solution: Check Google Home volume, test connection
+
+🚫 Problem: "Firewall blocking"
+   ✅ Solution: Allow Python through Windows Firewall
+
+=====================================================
+FEATURES OVERVIEW
+=====================================================
+
+✅ Automatic prayer time calculation
+✅ Self-contained (no internet needed after setup)
+✅ Google Home/Chromecast audio playback
+✅ Custom athan audio files
+✅ YouTube audio downloads
+✅ Web interface for configuration
+✅ Daily automatic schedule updates
+✅ Multiple calculation methods
+✅ Timezone and DST support
+✅ Mobile-friendly interface
+
+=====================================================
+FILE DESCRIPTIONS
+=====================================================
+
+install.bat          - One-click installer
+start.bat            - Start the application manually
+startup_task.bat     - Setup auto-start on Windows boot
+create_shortcuts.bat - Create desktop shortcuts
+
+athan_controller.py  - Main application
+requirements.txt     - Python dependencies
+athan_settings.json  - Configuration file
+templates/           - Web interface files
+static/              - Audio files and favicon
+logs/                - Application logs
+
+=====================================================
+SUPPORT
+=====================================================
+
+If you need help:
+
+1. 🔍 Read this guide completely
+2. 🖥️ Run "system_info.bat" for diagnostics
+3. 🌐 Check Windows Event Viewer for errors
+4. 🔥 Verify Windows Firewall settings
+5. 📱 Test from another device on your network
+
+=====================================================
+ENJOY YOUR ATHAN SYSTEM!
+=====================================================
+
+May this system help you maintain your daily prayers.
+Configure your location, upload your favorite athan
+audio files, and let the system handle the rest!
+
+Barakallahu feeki!
+
+=====================================================

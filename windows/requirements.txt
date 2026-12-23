@@ -1,0 +1,5 @@
+Flask==2.3.3
+pychromecast==13.0.8
+pytz==2023.3
+APScheduler==3.10.4
+yt-dlp>=2024.10.7
