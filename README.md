@@ -221,7 +221,7 @@ This project is licensed under the **MIT License** — see [LICENSE](LICENSE).
 
 ---
 
-**May this project help you and your family maintain the beautiful practice of daily prayers. Barakallahu feeki!** 🤲
+**May this project help you and your family maintain the beautiful practice of daily prayers.**
 
 <div align="center">
   <b>🕌 Athan System — Connecting Technology with Faith 🕌</b>
