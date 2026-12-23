@@ -45,30 +45,7 @@ A modern, self-contained Islamic prayer time calculator with Google Home/Chromec
 
 ## 🚀 Quick Start
 
-### Linux/Unix Installation
 
-```bash
-# Clone the repository
-git clone https://github.com/yourusername/athan-system.git
-cd athan-system
-
-# Run the installation script
-chmod +x install.sh
-sudo ./install.sh
-
-# Start the service
-sudo systemctl start athan-system
-
-# Access the web interface
-open http://localhost:8080
-```
-
-### Windows Installation
-
-1. Download the `windows/` folder from this repository
-2. Right-click `install.bat` and select "Run as administrator"
-3. Double-click `start.bat` to launch
-4. Open http://localhost:8080 in your browser
 
 ### Manual Installation
 
@@ -90,7 +67,7 @@ python athan_controller.py
 
 ### Initial Setup
 
-1. **Open Web Interface**: Navigate to `http://localhost:8080`
+1. **Open Web Interface**: Navigate to `http://localhost:62011`
 2. **Configure Location**:
    - Enter your city, state, and country, OR
    - Enter latitude/longitude coordinates manually
@@ -128,7 +105,7 @@ python athan_controller.py
 
 ```bash
 # Optional customization
-export ATHAN_PORT=8080          # Web server port
+export PORT=62011          # Web server port
 export ATHAN_TIMEZONE=UTC       # Default timezone
 export ATHAN_CALC_METHOD=ISNA   # Default calculation method
 ```
@@ -187,15 +164,15 @@ The application stores settings in `athan_settings.json`:
 
 ```bash
 # Get prayer times
-curl http://localhost:8080/api/prayer-times
+curl http://localhost:62011/api/prayer-times
 
 # Update location
-curl -X POST http://localhost:8080/api/settings \
+curl -X POST http://localhost:62011/api/settings \
   -H "Content-Type: application/json" \
   -d '{"location": {"latitude": 40.7128, "longitude": -74.0060}}'
 
 # Play test athan
-curl -X POST http://localhost:8080/api/play-athan \
+curl -X POST http://localhost:62011/api/play-athan \
   -H "Content-Type: application/json" \
   -d '{"prayer": "default"}'
 ```
@@ -205,7 +182,7 @@ curl -X POST http://localhost:8080/api/play-athan \
 ```dockerfile
 # Build and run with Docker
 docker build -t athan-system .
-docker run -d -p 8080:8080 --name athan athan-system
+docker run -d -p 62011:62011 --name athan-system athan-system:1.1
 ```
 
 ## 🔍 Troubleshooting
@@ -228,7 +205,7 @@ docker run -d -p 8080:8080 --name athan athan-system
 - Check internet connection
 
 #### Port Already in Use
-- Change the port in `athan_controller.py`: `PORT = 8081`
+- Change the port in `athan_controller.py`: `PORT = 62011`
 - Or stop the conflicting service: `sudo systemctl stop athan-system`
 
 ### Debug Mode

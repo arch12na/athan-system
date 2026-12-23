@@ -1,0 +1,24 @@
+# Exclude virtual environments, logs, and test files
+venv
+logs
+logs*
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+*.dist-info
+*.egg-info
+.idea
+.vscode
+*.env
+.env*
+*.tmp
+*.log
+
+# Development / personal artifacts (never ship in the image)
+screenshots/
+CLAUDE.md
+*.pem
+.claude/
+.cache/
+.git

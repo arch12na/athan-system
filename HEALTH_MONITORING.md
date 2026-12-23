@@ -133,7 +133,7 @@ Test the health monitoring:
 python3 test_health.py
 
 # Check health endpoint (after restart)
-curl http://localhost:8080/api/health
+curl http://localhost:62011/api/health
 
 # View health logs
 tail -f logs/health.log

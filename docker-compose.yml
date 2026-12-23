@@ -1,0 +1,18 @@
+# Docker Compose for Athan System
+# Set a consistent container name: athan-system
+
+version: "3.8"
+services:
+  athan:
+    container_name: athan-system
+    build: .
+    restart: unless-stopped
+    ports:
+      - "62011:62011"
+    volumes:
+      - ./logs:/app/logs
+      - ./static/audio:/app/static/audio
+    environment:
+      - PORT=62011
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
